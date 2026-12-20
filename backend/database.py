@@ -193,16 +193,16 @@ class Database:
         )
 
         sample_games = [
-            ("Catan 3D (Khai Hoang)", "Chiến thuật", "3-4 người", "Bộ mô hình 3D kèm mở rộng Seafarers, đủ 95 quân gỗ và thẻ tài nguyên.", 65000, 4, 3, "available"),
-            ("Splendor (Thương Gia Đá Quý)", "Gia đình", "2-4 người", "Kèm đủ 40 chip đá quý nặng tay và 90 thẻ bài tinh luyện bọc sleeve.", 45000, 5, 4, "available"),
-            ("Undercover (Ai Là Gián Điệp?)", "Party", "4-12 người", "Bộ thẻ chủ đề Việt hóa 250 từ khóa, phù hợp chơi nhóm đông.", 30000, 6, 6, "available"),
-            ("Cờ Cá Ngựa Gỗ Cao Cấp", "Cổ điển", "2-4 người", "Bàn gỗ gập size lớn kèm 16 quân ngựa nam châm và 2 xúc xắc.", 25000, 4, 4, "available"),
-            ("Ma Sói Ultimate (Werewolf)", "Party", "5-20 người", "Bản Deluxe 75 lá nhân vật tiếng Việt có sẵn hộp thiếc bảo quản.", 35000, 3, 2, "available"),
-            ("Exploding Kittens (Mèo Nổ)", "Giải trí", "2-5 người", "Bản gốc + mở rộng Imploding Kittens, bài đã bọc bảo vệ.", 30000, 5, 5, "available"),
+            ("Catan 3D", "Chiến thuật", "3-4 người", "Bộ mô hình 3D kèm mở rộng Seafarers, đủ 95 quân gỗ và thẻ tài nguyên.", 65000, 4, 3, "available"),
+            ("Splendor", "Gia đình", "2-4 người", "Kèm đủ 40 chip đá quý nặng tay và 90 thẻ bài tinh luyện bọc sleeve.", 45000, 5, 4, "available"),
+            ("Undercover", "Party", "4-12 người", "Bộ thẻ chủ đề 250 từ khóa, phù hợp chơi nhóm đông.", 30000, 6, 6, "available"),
+            ("Ludo Classic", "Cổ điển", "2-4 người", "Bàn gỗ gập size lớn kèm 16 quân ngựa nam châm và 2 xúc xắc.", 25000, 4, 4, "available"),
+            ("Werewolf Ultimate", "Party", "5-20 người", "Bản Deluxe 75 lá nhân vật có sẵn hộp thiếc bảo quản.", 35000, 3, 2, "available"),
+            ("Exploding Kittens", "Giải trí", "2-5 người", "Bản gốc kèm mở rộng Imploding Kittens, bài đã bọc bảo vệ.", 30000, 5, 5, "available"),
             ("Ticket to Ride: Europe", "Chiến thuật", "2-5 người", "Bản đồ châu Âu kèm đủ 240 mô hình toa tàu và thẻ tuyến đường.", 60000, 2, 0, "out_of_stock"),
-            ("7 Wonders (7 Kỳ Quan)", "Chiến thuật", "3-7 người", "Bản 2nd Edition đầy đủ đồng xu kim loại và bảng kỳ quan cứng.", 55000, 3, 3, "available"),
-            ("Coup (Đấu Trí Quyền Lực)", "Tâm lý", "2-6 người", "Nhanh gọn 15 phút/ván, phù hợp quán cà phê và sự kiện CLB.", 25000, 4, 4, "available"),
-            ("Uno Flip! Bản Đặc Biệt", "Gia đình", "2-10 người", "Bài 2 mặt Sáng/Tối mới 99%, hộp nhựa chống nước.", 20000, 5, 5, "available"),
+            ("7 Wonders", "Chiến thuật", "3-7 người", "Bản 2nd Edition đầy đủ đồng xu kim loại và bảng kỳ quan cứng.", 55000, 3, 3, "available"),
+            ("Coup", "Tâm lý", "2-6 người", "Nhanh gọn 15 phút/ván, phù hợp quán cà phê và sự kiện CLB.", 25000, 4, 4, "available"),
+            ("Uno Flip!", "Gia đình", "2-10 người", "Bài 2 mặt Sáng/Tối mới 99%, hộp nhựa chống nước.", 20000, 5, 5, "available"),
         ]
 
         game_ids: List[int] = []

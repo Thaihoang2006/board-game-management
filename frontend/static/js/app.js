@@ -1,15 +1,23 @@
-/* BoardRent Cloud Frontend SPA */
+/* BoardRent Cloud Frontend — Left Taskbar + List View */
 
 const state = {
   token: localStorage.getItem('boardrent_token') || null,
   user: JSON.parse(localStorage.getItem('boardrent_user') || 'null'),
-  activeTab: 'games',
+  activeNav: 'games',
   gameFilterStatus: 'all',
   gameSearch: '',
   rentalFilterStatus: 'all',
   rentalSearch: '',
   games: [],
   rentals: [],
+  sidebarCollapsed: localStorage.getItem('boardrent_sidebar_collapsed') === 'true',
+};
+
+const NAV_TITLES = {
+  games: 'Kho Board Game',
+  rentals: 'Phiếu Cho Thuê',
+  overview: 'Tổng Quan',
+  monitoring: 'Giám Sát Hệ Thống',
 };
 
 function escapeHtml(text) {
@@ -20,6 +28,13 @@ function escapeHtml(text) {
 
 function formatMoney(vnd) {
   return `${Number(vnd || 0).toLocaleString('vi-VN')}đ`;
+}
+
+function getInitials(name) {
+  const parts = String(name || 'BR').trim().split(/\s+/);
+  return parts.length >= 2
+    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase();
 }
 
 function showToast(msg, type = 'info') {
@@ -67,44 +82,47 @@ function logout(notify = true) {
   renderAuthOrDashboard();
 }
 
-/* ---------------- Health Check Indicator ---------------- */
+/* ---------------- Health & Monitoring ---------------- */
 async function refreshHealthPill() {
-  const dot = document.getElementById('health-dot');
-  const label = document.getElementById('health-label');
+  const dots = [document.getElementById('health-dot'), document.getElementById('auth-health-dot')];
+  const labels = [document.getElementById('health-label'), document.getElementById('auth-health-label')];
   try {
     const h = await apiFetch('/health');
-    if (dot) dot.className = 'health-dot ok';
-    if (label) label.textContent = `Online · ${String(h.db_backend || 'DB').toUpperCase()} OK`;
+    dots.forEach((d) => d && (d.className = 'health-dot ok'));
+    labels.forEach((l) => l && (l.textContent = `Online · ${String(h.db_backend || 'DB').toUpperCase()} OK`));
   } catch (err) {
-    if (dot) dot.className = 'health-dot err';
-    if (label) label.textContent = 'Lỗi kết nối /health';
+    dots.forEach((d) => d && (d.className = 'health-dot err'));
+    labels.forEach((l) => l && (l.textContent = 'Lỗi kết nối /health'));
   }
 }
 
-async function openHealthModal() {
+async function renderMonitoringStats(targetEl) {
+  if (!targetEl) return;
   try {
     const [h, m] = await Promise.all([apiFetch('/health'), apiFetch('/metrics')]);
-    openModal(
-      '📊 Giám Sát Hệ Thống (/health & /metrics)',
-      `
+    targetEl.innerHTML = `
       <div class="metrics-grid">
         <div class="metric-box"><small>Trạng thái App</small><strong>${escapeHtml(h.status.toUpperCase())} (${escapeHtml(h.version)})</strong></div>
         <div class="metric-box"><small>Database (${escapeHtml(h.db_backend)})</small><strong>${escapeHtml(h.database)}</strong></div>
         <div class="metric-box"><small>Tổng HTTP Requests</small><strong>${m.total_requests}</strong></div>
         <div class="metric-box"><small>Độ trễ trung bình</small><strong>${m.avg_latency_ms} ms</strong></div>
         <div class="metric-box"><small>Lỗi 4xx / 5xx</small><strong>${m.error_4xx} / ${m.error_5xx}</strong></div>
-        <div class="metric-box"><small>Thời gian hoạt động</small><strong>${m.uptime_seconds} s</strong></div>
+        <div class="metric-box"><small>Uptime</small><strong>${m.uptime_seconds} s</strong></div>
         <div class="metric-box"><small>Số Board Game</small><strong>${m.board_games_count}</strong></div>
         <div class="metric-box"><small>Phiếu Chưa Trả</small><strong>${m.pending_rentals_count}</strong></div>
       </div>
-      <p style="font-size:0.8rem; color:var(--text-muted);">
-        Endpoint Prometheus thô: <a href="/metrics?format=prometheus" target="_blank">/metrics?format=prometheus</a>
+      <p style="font-size:0.82rem; color:var(--text-muted);">
+        Prometheus Endpoint: <a href="/metrics?format=prometheus" target="_blank">/metrics?format=prometheus</a>
       </p>
-      `
-    );
+    `;
   } catch (err) {
-    showToast(err.message, 'error');
+    targetEl.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
   }
+}
+
+async function openHealthModal() {
+  openModal('📊 Giám Sát Hệ Thống (/health & /metrics)', `<div id="modal-monitoring-box">Đang tải...</div>`);
+  await renderMonitoringStats(document.getElementById('modal-monitoring-box'));
 }
 
 /* ---------------- Modal Helpers ---------------- */
@@ -119,22 +137,47 @@ function closeModal() {
   document.getElementById('modal-body').innerHTML = '';
 }
 
-/* ---------------- Auth Rendering & Handlers ---------------- */
+/* ---------------- Navigation & Shell ---------------- */
+function switchNav(navKey) {
+  state.activeNav = navKey;
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.nav === navKey);
+  });
+
+  ['games', 'rentals', 'overview', 'monitoring'].forEach((k) => {
+    document.getElementById(`view-${k}`)?.classList.toggle('hidden', k !== navKey);
+  });
+
+  document.getElementById('topbar-page-title').textContent = NAV_TITLES[navKey] || 'BoardRent Cloud';
+  const cta = document.getElementById('btn-add-primary');
+  if (cta) {
+    cta.textContent = navKey === 'rentals' ? '+ Tạo Phiếu Thuê' : '+ Thêm Board Game';
+  }
+
+  if (navKey === 'monitoring') {
+    renderMonitoringStats(document.getElementById('monitoring-body'));
+  }
+
+  // Close mobile sidebar after navigation
+  document.getElementById('app-sidebar')?.classList.remove('mobile-open');
+  document.getElementById('sidebar-backdrop')?.classList.remove('active');
+}
+
 function renderAuthOrDashboard() {
   const authSec = document.getElementById('auth-section');
-  const dashSec = document.getElementById('dashboard-section');
-  const userBox = document.getElementById('topbar-user-box');
-  const userNameEl = document.getElementById('topbar-user-name');
+  const appShell = document.getElementById('app-shell');
 
   if (state.token && state.user) {
     authSec.classList.add('hidden');
-    dashSec.classList.remove('hidden');
-    userBox.classList.remove('hidden');
-    userNameEl.textContent = `👤 ${state.user.full_name}`;
+    appShell.classList.remove('hidden');
+    appShell.classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+    document.getElementById('sidebar-user-name').textContent = state.user.full_name;
+    document.getElementById('sidebar-user-email').textContent = state.user.email;
+    document.getElementById('sidebar-avatar').textContent = getInitials(state.user.full_name);
+    switchNav(state.activeNav);
     loadDashboardData();
   } else {
-    dashSec.classList.add('hidden');
-    userBox.classList.add('hidden');
+    appShell.classList.add('hidden');
     authSec.classList.remove('hidden');
   }
 }
@@ -149,22 +192,17 @@ async function loginWithCreds(email, password) {
   renderAuthOrDashboard();
 }
 
-/* ---------------- Dashboard Loading & Rendering ---------------- */
+/* ---------------- Data Loading & List Rendering ---------------- */
 async function loadDashboardData() {
   try {
-    const gParams = new URLSearchParams({
-      status: state.gameFilterStatus,
-      q: state.gameSearch,
-    });
-    const rParams = new URLSearchParams({
-      status: state.rentalFilterStatus,
-      q: state.rentalSearch,
-    });
+    const gParams = new URLSearchParams({ status: state.gameFilterStatus, q: state.gameSearch });
+    const rParams = new URLSearchParams({ status: state.rentalFilterStatus, q: state.rentalSearch });
     const [stats, gamesData, rentalsData] = await Promise.all([
       apiFetch('/api/stats'),
       apiFetch(`/api/games?${gParams}`),
       apiFetch(`/api/rentals?${rParams}`),
     ]);
+
     state.games = gamesData.games || [];
     state.rentals = rentalsData.rentals || [];
 
@@ -173,19 +211,23 @@ async function loadDashboardData() {
     document.getElementById('stat-pending-rentals').textContent = stats.pending_rentals;
     document.getElementById('stat-overdue-rentals').textContent = stats.overdue_rentals;
 
-    renderGamesGrid();
+    document.getElementById('nav-badge-games').textContent = stats.total_titles;
+    document.getElementById('nav-badge-rentals').textContent = stats.pending_rentals;
+
+    renderGamesList();
     renderRentalsTable();
+    renderOverview();
   } catch (err) {
     showToast(err.message, 'error');
   }
 }
 
-function renderGamesGrid() {
-  const grid = document.getElementById('games-grid');
-  if (!grid) return;
+function renderGamesList() {
+  const tbody = document.getElementById('games-tbody');
+  if (!tbody) return;
 
   if (state.games.length === 0) {
-    grid.innerHTML = `<div class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</div>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</td></tr>`;
     return;
   }
 
@@ -195,31 +237,29 @@ function renderGamesGrid() {
     maintenance: 'Bảo trì',
   };
 
-  grid.innerHTML = state.games
+  tbody.innerHTML = state.games
     .map(
       (g) => `
-      <article class="game-card">
-        <div class="game-card-top">
-          <div class="game-title">${escapeHtml(g.name)}</div>
-          <span class="status-pill status-${escapeHtml(g.status)}">${statusText[g.status] || escapeHtml(g.status)}</span>
-        </div>
-        <div class="game-meta">
-          <span class="meta-pill">🏷️ ${escapeHtml(g.category)}</span>
-          <span class="meta-pill">👥 ${escapeHtml(g.players_range)}</span>
-        </div>
-        <p class="game-desc">${escapeHtml(g.description || 'Chưa có mô tả chi tiết.')}</p>
-        <div class="game-stats-row">
-          <span class="price-tag">${formatMoney(g.daily_price)}/ngày</span>
-          <span>Kho: ${g.available_qty} / ${g.total_qty} bộ</span>
-        </div>
-        <div class="game-actions">
-          <button class="btn btn-accent btn-sm" data-action="rent-game" data-id="${g.id}" ${g.available_qty <= 0 || g.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
-            📋 Cho thuê
+      <tr>
+        <td>
+          <div class="game-list-title">${escapeHtml(g.name)}</div>
+          <div class="game-list-desc" title="${escapeHtml(g.description || '')}">${escapeHtml(g.description || 'Chưa có mô tả chi tiết.')}</div>
+        </td>
+        <td>
+          <span class="meta-pill">${escapeHtml(g.category)}</span>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">👥 ${escapeHtml(g.players_range)}</div>
+        </td>
+        <td style="white-space:nowrap;"><strong>${formatMoney(g.daily_price)}</strong></td>
+        <td style="white-space:nowrap;"><strong>${g.available_qty}</strong> / ${g.total_qty}</td>
+        <td><span class="status-pill status-${escapeHtml(g.status)}">${statusText[g.status] || escapeHtml(g.status)}</span></td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-royal btn-sm" data-action="rent-game" data-id="${g.id}" ${g.available_qty <= 0 || g.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
+            Thuê
           </button>
-          <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}">✏️ Sửa</button>
-          <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}">🗑️</button>
-        </div>
-      </article>
+          <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}" title="Chỉnh sửa">✏️</button>
+          <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}" title="Xóa">🗑️</button>
+        </td>
+      </tr>
     `
     )
     .join('');
@@ -230,7 +270,7 @@ function renderRentalsTable() {
   if (!tbody) return;
 
   if (state.rentals.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Chưa có phiếu cho thuê nào theo bộ lọc này.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Chưa có phiếu cho thuê nào theo bộ lọc này.</td></tr>`;
     return;
   }
 
@@ -240,29 +280,77 @@ function renderRentalsTable() {
         r.status === 'completed'
           ? '<span class="status-pill status-completed">Đã hoàn thành</span>'
           : r.is_overdue
-          ? '<span class="status-pill status-overdue">Quá hạn (Chưa trả)</span>'
+          ? '<span class="status-pill status-overdue">Quá hạn</span>'
           : '<span class="status-pill status-pending">Chưa hoàn thành</span>';
 
       return `
         <tr>
-          <td><strong>${escapeHtml(r.game_name)}</strong></td>
+          <td>
+            <div class="game-list-title">${escapeHtml(r.game_name)}</div>
+            <span class="meta-pill" style="margin-top:2px;">SL: ${r.quantity} bộ</span>
+          </td>
           <td>
             <div><strong>${escapeHtml(r.borrower_name)}</strong></div>
-            <div style="font-size:0.76rem; color:var(--text-muted);">${escapeHtml(r.borrower_phone || '')}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(r.borrower_phone || '')}</div>
           </td>
-          <td><strong>${r.quantity}</strong></td>
-          <td>${escapeHtml(r.due_date)}</td>
+          <td style="white-space:nowrap;">${escapeHtml(r.due_date)}</td>
           <td>${statusBadge}</td>
-          <td style="max-width:220px; color:var(--text-muted); font-size:0.82rem;">${escapeHtml(r.note || '—')}</td>
+          <td class="game-list-desc" style="max-width:135px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
           <td style="text-align:right; white-space:nowrap;">
-            ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">✅ Đã trả</button>` : ''}
-            <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}">✏️</button>
-            <button class="btn btn-danger-soft btn-sm" data-action="delete-rental" data-id="${r.id}">🗑️</button>
+            ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">✅ Trả</button>` : ''}
+            <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}" title="Sửa">✏️</button>
+            <button class="btn btn-danger-soft btn-sm" data-action="delete-rental" data-id="${r.id}" title="Xóa">🗑️</button>
           </td>
         </tr>
       `;
     })
     .join('');
+}
+
+function renderOverview() {
+  const pendEl = document.getElementById('overview-pending-list');
+  const lowEl = document.getElementById('overview-lowstock-list');
+  if (!pendEl || !lowEl) return;
+
+  const pendList = state.rentals.filter((r) => r.status === 'pending').slice(0, 6);
+  pendEl.innerHTML =
+    pendList.length === 0
+      ? `<div class="overview-row">Không có phiếu thuê nào đang chờ trả.</div>`
+      : pendList
+          .map(
+            (r) => `
+        <div class="overview-row">
+          <div>
+            <strong>${escapeHtml(r.game_name)}</strong> · ${escapeHtml(r.borrower_name)}
+            <div style="font-size:0.76rem; color:var(--text-muted);">Hạn trả: ${escapeHtml(r.due_date)}</div>
+          </div>
+          <span class="status-pill ${r.is_overdue ? 'status-overdue' : 'status-pending'}">
+            ${r.is_overdue ? 'Quá hạn' : 'Chưa trả'}
+          </span>
+        </div>
+      `
+          )
+          .join('');
+
+  const lowList = state.games.filter((g) => g.available_qty <= 1 || g.status !== 'available').slice(0, 6);
+  lowEl.innerHTML =
+    lowList.length === 0
+      ? `<div class="overview-row">Tất cả Board Game trong kho đều đang sẵn sàng.</div>`
+      : lowList
+          .map(
+            (g) => `
+        <div class="overview-row">
+          <div>
+            <strong>${escapeHtml(g.name)}</strong>
+            <div style="font-size:0.76rem; color:var(--text-muted);">${escapeHtml(g.category)} · ${formatMoney(g.daily_price)}/ngày</div>
+          </div>
+          <span class="status-pill status-${g.available_qty === 0 ? 'out_of_stock' : 'pending'}">
+            Còn ${g.available_qty}/${g.total_qty}
+          </span>
+        </div>
+      `
+          )
+          .join('');
 }
 
 /* ---------------- CRUD Modals ---------------- */
@@ -274,7 +362,7 @@ function openGameFormModal(existing = null) {
     <form id="form-game-crud" class="auth-form">
       <div class="field">
         <label>Tên Board Game *</label>
-        <input name="name" required minlength="2" value="${escapeHtml(existing?.name || '')}" placeholder="Ví dụ: Catan, Splendor, Uno..." />
+        <input name="name" required minlength="2" value="${escapeHtml(existing?.name || '')}" placeholder="Ví dụ: Catan, Splendor, Azul..." />
       </div>
       <div class="form-row-2">
         <div class="field">
@@ -311,7 +399,7 @@ function openGameFormModal(existing = null) {
         <label>Mô tả &amp; Tình trạng linh kiện</label>
         <textarea name="description" rows="3" placeholder="Mô tả tình trạng hộp, số lá bài, phụ kiện đi kèm...">${escapeHtml(existing?.description || '')}</textarea>
       </div>
-      <button type="submit" class="btn btn-accent btn-full">${isEdit ? 'Lưu thay đổi' : 'Thêm vào kho'}</button>
+      <button type="submit" class="btn btn-royal btn-full">${isEdit ? 'Lưu thay đổi' : 'Thêm vào kho'}</button>
     </form>
     `
   );
@@ -410,7 +498,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
         <label>Ghi chú / Tiền cọc</label>
         <textarea name="note" rows="2" placeholder="Ví dụ: Cọc 200.000đ, đủ quân bài...">${escapeHtml(existing?.note || '')}</textarea>
       </div>
-      <button type="submit" class="btn btn-accent btn-full">${isEdit ? 'Cập nhật phiếu' : 'Xác nhận cho thuê'}</button>
+      <button type="submit" class="btn btn-royal btn-full">${isEdit ? 'Cập nhật phiếu' : 'Xác nhận cho thuê'}</button>
     </form>
     `
   );
@@ -456,11 +544,36 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
 /* ---------------- Event Wiring ---------------- */
 function bindEvents() {
   document.getElementById('btn-open-health')?.addEventListener('click', openHealthModal);
+  document.getElementById('btn-auth-health')?.addEventListener('click', openHealthModal);
+  document.getElementById('btn-refresh-monitoring')?.addEventListener('click', () => {
+    renderMonitoringStats(document.getElementById('monitoring-body'));
+  });
+
   document.getElementById('btn-modal-close')?.addEventListener('click', closeModal);
   document.getElementById('modal-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-backdrop') closeModal();
   });
   document.getElementById('btn-logout')?.addEventListener('click', () => logout(true));
+
+  // Sidebar collapse & mobile drawer
+  document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    localStorage.setItem('boardrent_sidebar_collapsed', String(state.sidebarCollapsed));
+    document.getElementById('app-shell')?.classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+  });
+  document.getElementById('btn-mobile-menu')?.addEventListener('click', () => {
+    document.getElementById('app-sidebar')?.classList.add('mobile-open');
+    document.getElementById('sidebar-backdrop')?.classList.add('active');
+  });
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', () => {
+    document.getElementById('app-sidebar')?.classList.remove('mobile-open');
+    document.getElementById('sidebar-backdrop')?.classList.remove('active');
+  });
+
+  // Left Taskbar navigation
+  document.querySelectorAll('.nav-item[data-nav]').forEach((btn) => {
+    btn.addEventListener('click', () => switchNav(btn.dataset.nav));
+  });
 
   // Auth tabs
   document.querySelectorAll('.auth-tab').forEach((btn) => {
@@ -512,22 +625,9 @@ function bindEvents() {
     }
   });
 
-  // Main workspace tabs
-  document.querySelectorAll('.nav-pill').forEach((pill) => {
-    pill.addEventListener('click', () => {
-      state.activeTab = pill.dataset.tab;
-      document.querySelectorAll('.nav-pill').forEach((p) => p.classList.remove('active'));
-      pill.classList.add('active');
-      document.getElementById('tab-games').classList.toggle('hidden', state.activeTab !== 'games');
-      document.getElementById('tab-rentals').classList.toggle('hidden', state.activeTab !== 'rentals');
-      document.getElementById('btn-add-primary').textContent =
-        state.activeTab === 'games' ? '+ Thêm Board Game' : '+ Tạo Phiếu Thuê';
-    });
-  });
-
   document.getElementById('btn-add-primary')?.addEventListener('click', () => {
-    if (state.activeTab === 'games') openGameFormModal(null);
-    else openRentalFormModal(null, null);
+    if (state.activeNav === 'rentals') openRentalFormModal(null, null);
+    else openGameFormModal(null);
   });
 
   // Filters & search
@@ -558,8 +658,8 @@ function bindEvents() {
     loadDashboardData();
   });
 
-  // Games card clicks
-  document.getElementById('games-grid')?.addEventListener('click', async (e) => {
+  // Games List Table Actions
+  document.getElementById('games-tbody')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -582,7 +682,7 @@ function bindEvents() {
     }
   });
 
-  // Rentals table clicks
+  // Rentals Table Actions
   document.getElementById('rentals-tbody')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;

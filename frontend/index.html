@@ -12,149 +12,216 @@
 <body>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <!-- Top Navigation (30% Secondary Bright Sky-Blue Brand Header) -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-badge">🎲</div>
-        <div>
-          <div class="brand-name">BoardRent Cloud</div>
-          <div class="brand-sub">Quản lý sản phẩm &amp; cho thuê Board Game</div>
+  <!-- Auth Screen (Shown when logged out) -->
+  <section id="auth-section" class="auth-shell hidden">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div class="auth-brand-row">
+          <div class="brand-logo-icon">🎲</div>
+          <div>
+            <div class="brand-name">BoardRent</div>
+            <div class="workspace-label">Cloud Computing Project</div>
+          </div>
+        </div>
+        <h1>Quản lý Kho &amp; Cho Thuê Board Game</h1>
+        <p>
+          Hệ thống quản lý danh mục sản phẩm Board Game, phiếu cho thuê theo hạn trả và giám sát trạng thái hệ thống trên cụm AWS Kubernetes.
+        </p>
+        <ul class="auth-highlights">
+          <li>✅ Danh sách Board Game trực quan &amp; cập nhật tồn kho tự động</li>
+          <li>✅ Lọc trạng thái Chưa hoàn thành / Đã hoàn thành</li>
+          <li>✅ Lưu trữ bền vững MySQL 8 &amp; theo dõi /health, /metrics</li>
+        </ul>
+        <div class="demo-box">
+          <div class="demo-title">🎓 Tài khoản Demo cho Giảng viên:</div>
+          <div class="demo-creds">Email: <code>demo@boardrent.vn</code> · Mật khẩu: <code>Demo@2026</code></div>
+          <button type="button" class="btn btn-royal btn-full" id="btn-demo-login">
+            ⚡ Đăng nhập nhanh (Tài khoản Demo)
+          </button>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button class="health-pill" id="btn-open-health" title="Xem trạng thái /health và /metrics">
-          <span class="health-dot" id="health-dot"></span>
-          <span id="health-label">Đang kiểm tra /health...</span>
-        </button>
-
-        <div class="user-box hidden" id="topbar-user-box">
-          <span class="user-chip" id="topbar-user-name">👤 Tài khoản</span>
-          <button class="btn btn-light-outline btn-sm" id="btn-logout">Đăng xuất</button>
+      <div class="auth-form-pane">
+        <div class="auth-health-top">
+          <button class="health-pill-light" id="btn-auth-health" type="button">
+            <span class="health-dot" id="auth-health-dot"></span>
+            <span id="auth-health-label">Đang kiểm tra /health...</span>
+          </button>
         </div>
+
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-auth-tab="login">Đăng nhập</button>
+          <button type="button" class="auth-tab" data-auth-tab="register">Đăng ký</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="form-login" class="auth-form">
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" required placeholder="demo@boardrent.vn" />
+          </div>
+          <div class="field">
+            <label for="login-password">Mật khẩu</label>
+            <input id="login-password" type="password" required placeholder="Nhập mật khẩu..." />
+          </div>
+          <button type="submit" class="btn btn-royal btn-full">Đăng nhập hệ thống</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="form-register" class="auth-form hidden">
+          <div class="field">
+            <label for="reg-name">Họ và tên</label>
+            <input id="reg-name" type="text" required minlength="2" placeholder="Nguyễn Văn A" />
+          </div>
+          <div class="field">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" required placeholder="tenban@example.com" />
+          </div>
+          <div class="field">
+            <label for="reg-password">Mật khẩu (≥ 6 ký tự)</label>
+            <input id="reg-password" type="password" required minlength="6" placeholder="Tối thiểu 6 ký tự" />
+          </div>
+          <button type="submit" class="btn btn-royal btn-full">Tạo tài khoản mới</button>
+        </form>
       </div>
     </div>
-  </header>
+  </section>
 
-  <main class="page-wrap">
-    <!-- Auth Screen -->
-    <section id="auth-section" class="auth-shell hidden">
-      <div class="auth-card">
-        <div class="auth-hero">
-          <div class="auth-tag">☁️ Cloud Computing Project</div>
-          <h1>Quản lý Kho &amp; Cho Thuê Board Game</h1>
-          <p>
-            Theo dõi tồn kho sản phẩm, phiếu cho thuê theo hạn trả, trạng thái sẵn sàng và giám sát hệ thống thời gian thực trên AWS Kubernetes.
-          </p>
-          <ul class="auth-highlights">
-            <li>✅ CRUD đầy đủ kho Board Game &amp; Phiếu thuê</li>
-            <li>✅ Lọc trạng thái Chưa hoàn thành / Đã hoàn thành</li>
-            <li>✅ Lưu trữ bền vững trên MySQL 8 &amp; giám sát /health</li>
-          </ul>
-          <div class="demo-box">
-            <div class="demo-title">🎓 Tài khoản Demo cho Giảng viên:</div>
-            <div class="demo-creds">Email: <code>demo@boardrent.vn</code> · Mật khẩu: <code>Demo@2026</code></div>
-            <button type="button" class="btn btn-accent btn-full" id="btn-demo-login">
-              ⚡ Đăng nhập nhanh (Tài khoản Demo)
-            </button>
-          </div>
-        </div>
-
-        <div class="auth-form-pane">
-          <div class="auth-tabs">
-            <button type="button" class="auth-tab active" data-auth-tab="login">Đăng nhập</button>
-            <button type="button" class="auth-tab" data-auth-tab="register">Đăng ký</button>
-          </div>
-
-          <!-- Login Form -->
-          <form id="form-login" class="auth-form">
-            <div class="field">
-              <label for="login-email">Email</label>
-              <input id="login-email" type="email" required placeholder="demo@boardrent.vn" />
+  <!-- Main Workspace Shell (Jiraiya-inspired Left Taskbar + Topbar + Content) -->
+  <div id="app-shell" class="app-container hidden">
+    <!-- Left Taskbar / Sidebar (#253B73 Midnight Velvet) -->
+    <aside class="app-sidebar" id="app-sidebar">
+      <div class="sidebar-header">
+        <div class="brand-box">
+          <div class="brand-left">
+            <div class="brand-logo-icon">🎲</div>
+            <div class="brand-text-wrap">
+              <div class="brand-name">BoardRent</div>
+              <div class="workspace-label">Cloud Rental Hub</div>
             </div>
-            <div class="field">
-              <label for="login-password">Mật khẩu</label>
-              <input id="login-password" type="password" required placeholder="Nhập mật khẩu..." />
-            </div>
-            <button type="submit" class="btn btn-sky btn-full">Đăng nhập hệ thống</button>
-          </form>
-
-          <!-- Register Form -->
-          <form id="form-register" class="auth-form hidden">
-            <div class="field">
-              <label for="reg-name">Họ và tên</label>
-              <input id="reg-name" type="text" required minlength="2" placeholder="Nguyễn Văn A" />
-            </div>
-            <div class="field">
-              <label for="reg-email">Email</label>
-              <input id="reg-email" type="email" required placeholder="tenban@example.com" />
-            </div>
-            <div class="field">
-              <label for="reg-password">Mật khẩu (≥ 6 ký tự)</label>
-              <input id="reg-password" type="password" required minlength="6" placeholder="Tối thiểu 6 ký tự" />
-            </div>
-            <button type="submit" class="btn btn-accent btn-full">Tạo tài khoản mới</button>
-          </form>
-        </div>
-      </div>
-    </section>
-
-    <!-- Main Dashboard -->
-    <section id="dashboard-section" class="dashboard hidden">
-      <!-- 4 KPI Stat Cards -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-icon sky">🎲</div>
-          <div>
-            <div class="kpi-label">Đầu Board Game</div>
-            <div class="kpi-value" id="stat-total-titles">0</div>
           </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon mint">📦</div>
-          <div>
-            <div class="kpi-label">Bộ Sẵn Sàng</div>
-            <div class="kpi-value" id="stat-available-copies">0</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon amber">⏳</div>
-          <div>
-            <div class="kpi-label">Đang Thuê (Chưa xong)</div>
-            <div class="kpi-value" id="stat-pending-rentals">0</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon coral">⚠️</div>
-          <div>
-            <div class="kpi-label">Quá Hạn Trả</div>
-            <div class="kpi-value" id="stat-overdue-rentals">0</div>
-          </div>
+          <button type="button" class="sidebar-collapse-btn" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng thanh bên">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+              <path d="m15 9-3 3 3 3" />
+            </svg>
+          </button>
         </div>
       </div>
 
-      <!-- Primary Mode Switcher -->
-      <div class="workspace-panel">
-        <div class="workspace-header">
-          <div class="nav-pills">
-            <button class="nav-pill active" data-tab="games">
-              🎲 Kho Board Game
+      <div class="sidebar-main">
+        <ul class="sidebar-nav">
+          <li class="nav-section-title">Không gian làm việc</li>
+          <li>
+            <button type="button" class="nav-item active" data-nav="games">
+              <span class="nav-icon">🎲</span>
+              <span class="nav-label">Kho Board Game</span>
+              <span class="nav-badge" id="nav-badge-games">0</span>
             </button>
-            <button class="nav-pill" data-tab="rentals">
-              📋 Phiếu Cho Thuê
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-nav="rentals">
+              <span class="nav-icon">📋</span>
+              <span class="nav-label">Phiếu Cho Thuê</span>
+              <span class="nav-badge" id="nav-badge-rentals">0</span>
             </button>
-          </div>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-nav="overview">
+              <span class="nav-icon">📊</span>
+              <span class="nav-label">Tổng Quan &amp; Quá Hạn</span>
+            </button>
+          </li>
 
-          <div class="workspace-cta">
-            <button class="btn btn-accent" id="btn-add-primary">
-              + Thêm Board Game
+          <li class="nav-section-title" style="margin-top: 12px;">Hệ thống Cloud</li>
+          <li>
+            <button type="button" class="nav-item" data-nav="monitoring">
+              <span class="nav-icon">📡</span>
+              <span class="nav-label">Giám sát (/health)</span>
             </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-card">
+          <div class="user-avatar" id="sidebar-avatar">QL</div>
+          <div class="sidebar-user-info">
+            <div class="sidebar-user-name" id="sidebar-user-name">Quản Lý Demo</div>
+            <div class="sidebar-user-email" id="sidebar-user-email">demo@boardrent.vn</div>
+          </div>
+          <button type="button" class="sidebar-logout-btn" id="btn-logout" title="Đăng xuất">
+            🚪
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Right Area -->
+    <div class="app-main">
+      <!-- Slim Topbar -->
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Mở menu">
+            ☰
+          </button>
+          <div class="page-breadcrumb">
+            <span class="crumb-parent">BoardRent Cloud</span>
+            <span class="crumb-sep">/</span>
+            <h2 class="crumb-current" id="topbar-page-title">Kho Board Game</h2>
           </div>
         </div>
 
-        <!-- Tab 1: Board Games Inventory -->
-        <div id="tab-games" class="tab-content">
+        <div class="topbar-right">
+          <button class="health-pill-light" id="btn-open-health" type="button" title="Xem chi tiết /health và /metrics">
+            <span class="health-dot" id="health-dot"></span>
+            <span id="health-label">Đang kiểm tra...</span>
+          </button>
+          <button class="btn btn-royal" id="btn-add-primary" type="button">
+            + Thêm Board Game
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Workspace Content (60% Velvet Cream #E8EAF7 canvas) -->
+      <main class="app-content">
+        <!-- Compact 4 KPI Summary Strip -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon">🎲</div>
+            <div>
+              <div class="kpi-label">Đầu Board Game</div>
+              <div class="kpi-value" id="stat-total-titles">0</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon">📦</div>
+            <div>
+              <div class="kpi-label">Bộ Sẵn Sàng</div>
+              <div class="kpi-value" id="stat-available-copies">0</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon">⏳</div>
+            <div>
+              <div class="kpi-label">Đang Thuê (Chưa xong)</div>
+              <div class="kpi-value" id="stat-pending-rentals">0</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon">⚠️</div>
+            <div>
+              <div class="kpi-label">Quá Hạn Trả</div>
+              <div class="kpi-value" id="stat-overdue-rentals">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View 1: Board Games LIST View -->
+        <section id="view-games" class="surface-card">
           <div class="toolbar">
             <input type="search" id="games-search" class="search-input" placeholder="🔍 Tìm tên board game, thể loại hoặc mô tả..." />
             <div class="filter-group" id="games-status-filters">
@@ -165,13 +232,27 @@
             </div>
           </div>
 
-          <div class="games-grid" id="games-grid"></div>
-        </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Board Game</th>
+                  <th>Phân Loại</th>
+                  <th>Giá / Ngày</th>
+                  <th>Tồn Kho</th>
+                  <th>Trạng Thái</th>
+                  <th style="text-align: right;">Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="games-tbody"></tbody>
+            </table>
+          </div>
+        </section>
 
-        <!-- Tab 2: Rentals Management -->
-        <div id="tab-rentals" class="tab-content hidden">
+        <!-- View 2: Rentals LIST View -->
+        <section id="view-rentals" class="surface-card hidden">
           <div class="toolbar">
-            <input type="search" id="rentals-search" class="search-input" placeholder="🔍 Tìm tên người thuê, SĐT hoặc tên board game..." />
+            <input type="search" id="rentals-search" class="search-input" placeholder="🔍 Tìm người thuê, SĐT hoặc tên board game..." />
             <div class="filter-group" id="rentals-status-filters">
               <button class="filter-chip active" data-status="all">Tất cả</button>
               <button class="filter-chip" data-status="pending">Chưa hoàn thành</button>
@@ -186,7 +267,6 @@
                 <tr>
                   <th>Board Game</th>
                   <th>Người Thuê</th>
-                  <th>SL</th>
                   <th>Hạn Trả</th>
                   <th>Trạng Thái</th>
                   <th>Ghi Chú</th>
@@ -196,10 +276,36 @@
               <tbody id="rentals-tbody"></tbody>
             </table>
           </div>
-        </div>
-      </div>
-    </section>
-  </main>
+        </section>
+
+        <!-- View 3: Overview & Overdue Summary -->
+        <section id="view-overview" class="surface-card hidden">
+          <div class="overview-split">
+            <div>
+              <h3 class="section-heading">⚠️ Phiếu Thuê Cần Xử Lý (Đang thuê / Quá hạn)</h3>
+              <div id="overview-pending-list" class="overview-list"></div>
+            </div>
+            <div>
+              <h3 class="section-heading">🎲 Danh Mục Sắp Hết Hoặc Hết Hàng</h3>
+              <div id="overview-lowstock-list" class="overview-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 4: Cloud Observability Panel -->
+        <section id="view-monitoring" class="surface-card hidden">
+          <div class="toolbar" style="margin-bottom: 0.75rem;">
+            <div>
+              <h3 class="section-heading" style="margin: 0;">📡 Giám Sát Hệ Thống Trực Tiếp (/health &amp; /metrics)</h3>
+              <p style="font-size: 0.82rem; color: var(--text-muted);">Kiểm tra trạng thái Database, độ trễ xử lý, số lượng request và tài nguyên tiến trình.</p>
+            </div>
+            <button type="button" class="btn btn-royal btn-sm" id="btn-refresh-monitoring">🔄 Làm mới chỉ số</button>
+          </div>
+          <div id="monitoring-body"></div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <!-- Generic Modal -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
