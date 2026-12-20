@@ -1,6 +1,11 @@
 """Automated tests covering T1-T7 for BoardRent Cloud."""
+from datetime import datetime, timedelta, timezone
 import pytest
 from backend.app import create_app
+
+
+def _day_offset(days: int) -> str:
+    return (datetime.now(timezone(timedelta(hours=7))).date() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture()
@@ -82,7 +87,7 @@ def test_t3_board_game_crud_and_rental_lifecycle(client):
         "borrower_phone": "0909111222",
         "deposit_amount": 300000,
         "quantity": 2,
-        "due_date": "2026-12-30",
+        "due_date": _day_offset(5),
         "note": "Cọc tiền mặt",
     })
     assert rental.status_code == 201
@@ -157,7 +162,7 @@ def test_t6_invalid_inputs_handled_safely(client):
         "borrower_name": "Nguyễn Văn B",
         "borrower_phone": "",
         "deposit_amount": 200000,
-        "due_date": "2026-12-30",
+        "due_date": _day_offset(3),
     })
     assert missing_phone.status_code == 400
 
@@ -166,6 +171,24 @@ def test_t6_invalid_inputs_handled_safely(client):
         "borrower_name": "Nguyễn Văn B",
         "borrower_phone": "0912345678",
         "deposit_amount": 0,
-        "due_date": "2026-12-30",
+        "due_date": _day_offset(3),
     })
     assert missing_deposit.status_code == 400
+
+    today_due = c.post("/api/rentals", headers=headers, json={
+        "game_id": 1,
+        "borrower_name": "Nguyễn Văn B",
+        "borrower_phone": "0912345678",
+        "deposit_amount": 200000,
+        "due_date": _day_offset(0),
+    })
+    assert today_due.status_code == 400
+
+    past_due = c.post("/api/rentals", headers=headers, json={
+        "game_id": 1,
+        "borrower_name": "Nguyễn Văn B",
+        "borrower_phone": "0912345678",
+        "deposit_amount": 200000,
+        "due_date": _day_offset(-1),
+    })
+    assert past_due.status_code == 400

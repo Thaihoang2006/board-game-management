@@ -96,11 +96,15 @@
     <div class="auth-form-stage">
       <div class="auth-stage-grid" aria-hidden="true"></div>
       <div class="auth-stage-topbar">
-        <span class="stage-meta-tag">Đồ án Điện toán Đám mây · v1.3</span>
-        <button class="health-pill-light" id="btn-auth-health" type="button" title="Xem trạng thái /health & /metrics">
-          <span class="health-dot" id="auth-health-dot"></span>
-          <span id="auth-health-label">Đang kiểm tra /health...</span>
-        </button>
+        <span class="stage-meta-tag">Đồ án Điện toán Đám mây · v1.4</span>
+        <div class="health-dropdown-wrap">
+          <button class="health-pill-light" id="btn-auth-health" type="button" aria-expanded="false" aria-controls="auth-health-dropdown" title="Nhấn để mở hoặc ẩn trạng thái hệ thống">
+            <span class="health-dot" id="auth-health-dot"></span>
+            <span id="auth-health-label">Trạng thái</span>
+            <svg class="health-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="auth-health-dropdown" class="health-dropdown hidden"></div>
+        </div>
       </div>
 
       <div class="auth-form-card">
@@ -260,14 +264,24 @@
             </button>
           </li>
 
-          <li class="nav-section-title" style="margin-top: 14px;">Hệ thống Cloud</li>
-          <li>
-            <button type="button" class="nav-item" data-nav="monitoring">
+          <li class="nav-accordion-wrap" style="margin-top: 12px;">
+            <button type="button" class="nav-accordion-btn" id="btn-toggle-cloud-menu" aria-expanded="false" aria-controls="cloud-submenu">
               <span class="nav-icon" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
               </span>
-              <span class="nav-label">Giám sát (/health)</span>
+              <span class="nav-label">Hệ thống Cloud</span>
+              <svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
+            <ul class="nav-submenu hidden" id="cloud-submenu">
+              <li>
+                <button type="button" class="nav-item nav-subitem" data-nav="monitoring">
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                  </span>
+                  <span class="nav-label">Giám sát hệ thống</span>
+                </button>
+              </li>
+            </ul>
           </li>
         </ul>
       </div>
@@ -304,10 +318,14 @@
         </div>
 
         <div class="topbar-right">
-          <button class="health-pill-light" id="btn-open-health" type="button" title="Xem chi tiết /health và /metrics">
-            <span class="health-dot" id="health-dot"></span>
-            <span id="health-label">Đang kiểm tra...</span>
-          </button>
+          <div class="health-dropdown-wrap">
+            <button class="health-pill-light" id="btn-open-health" type="button" aria-expanded="false" aria-controls="health-dropdown" title="Nhấn để mở xuống hoặc ẩn giám sát hệ thống">
+              <span class="health-dot" id="health-dot"></span>
+              <span id="health-label">Hệ thống</span>
+              <svg class="health-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="health-dropdown" class="health-dropdown hidden"></div>
+          </div>
           <button class="btn btn-royal" id="btn-add-primary" type="button">
             + Thêm Board Game
           </button>
@@ -368,7 +386,7 @@
           <div class="view-header">
             <div>
               <h3 class="view-title">Danh Sách Board Game</h3>
-              <p class="view-subtitle">Bấm vào tên game hoặc nút Chi tiết để xem mô tả, phụ kiện và khách đang thuê.</p>
+              <p class="view-subtitle">Nhấn vào một dòng Board Game bất kỳ để xem thông tin chi tiết, cho thuê, chỉnh sửa hoặc xóa.</p>
             </div>
           </div>
 
@@ -393,7 +411,6 @@
                   <th>Giá / Ngày</th>
                   <th>Tồn Kho</th>
                   <th>Trạng Thái</th>
-                  <th style="text-align: right;">Thao Tác</th>
                 </tr>
               </thead>
               <tbody id="games-tbody"></tbody>

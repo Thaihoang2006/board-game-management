@@ -82,18 +82,75 @@ function logout(notify = true) {
   renderAuthOrDashboard();
 }
 
+function getLocalDateOffset(days = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 /* ---------------- Health & Monitoring ---------------- */
 async function refreshHealthPill() {
   const dots = [document.getElementById('health-dot'), document.getElementById('auth-health-dot')];
   const labels = [document.getElementById('health-label'), document.getElementById('auth-health-label')];
   try {
-    const h = await apiFetch('/health');
+    await apiFetch('/health');
     dots.forEach((d) => d && (d.className = 'health-dot ok'));
-    labels.forEach((l) => l && (l.textContent = `Online · ${String(h.db_backend || 'DB').toUpperCase()} OK`));
+    labels.forEach((l) => l && (l.textContent = 'Hệ thống OK'));
   } catch (err) {
     dots.forEach((d) => d && (d.className = 'health-dot err'));
-    labels.forEach((l) => l && (l.textContent = 'Lỗi kết nối /health'));
+    labels.forEach((l) => l && (l.textContent = 'Mất kết nối'));
   }
+}
+
+async function renderHealthDropdownContent(dropdownEl, showFullMonitorBtn) {
+  if (!dropdownEl) return;
+  dropdownEl.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">Đang tải trạng thái hệ thống...</div>`;
+  try {
+    const [h, m] = await Promise.all([apiFetch('/health'), apiFetch('/metrics')]);
+    dropdownEl.innerHTML = `
+      <div class="health-dd-head">
+        <span>Giám sát hệ thống (/health)</span>
+        <span class="status-pill status-available">${escapeHtml(h.status.toUpperCase())}</span>
+      </div>
+      <div class="health-dd-grid">
+        <div class="health-dd-item"><small>Database</small><strong>${escapeHtml(String(h.db_backend || 'DB').toUpperCase())} OK</strong></div>
+        <div class="health-dd-item"><small>Độ trễ TB</small><strong>${m.avg_latency_ms} ms</strong></div>
+        <div class="health-dd-item"><small>Requests</small><strong>${m.total_requests}</strong></div>
+        <div class="health-dd-item"><small>Uptime</small><strong>${m.uptime_seconds} s</strong></div>
+      </div>
+      <div class="health-dd-actions">
+        <button type="button" class="btn btn-soft btn-sm" data-dd-refresh="true">Làm mới</button>
+        ${showFullMonitorBtn ? `<button type="button" class="btn btn-royal btn-sm" data-dd-full="true">Xem chi tiết</button>` : ''}
+      </div>
+    `;
+  } catch (err) {
+    dropdownEl.innerHTML = `<div style="font-size:0.8rem; color:var(--red-fg);">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function closeAllHealthDropdowns() {
+  [
+    ['btn-open-health', 'health-dropdown'],
+    ['btn-auth-health', 'auth-health-dropdown'],
+  ].forEach(([btnId, ddId]) => {
+    document.getElementById(ddId)?.classList.add('hidden');
+    document.getElementById(btnId)?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+async function toggleHealthDropdown(btnId, dropdownId, showFullMonitorBtn) {
+  const btn = document.getElementById(btnId);
+  const dd = document.getElementById(dropdownId);
+  if (!btn || !dd) return;
+  const isCurrentlyOpen = !dd.classList.contains('hidden');
+  closeAllHealthDropdowns();
+  if (isCurrentlyOpen) return;
+  dd.classList.remove('hidden');
+  btn.setAttribute('aria-expanded', 'true');
+  await renderHealthDropdownContent(dd, showFullMonitorBtn);
 }
 
 async function renderMonitoringStats(targetEl) {
@@ -229,7 +286,7 @@ function renderGamesList() {
   if (!tbody) return;
 
   if (state.games.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</td></tr>`;
     return;
   }
 
@@ -243,19 +300,14 @@ function renderGamesList() {
     .map((g) => {
       const ratio = g.total_qty > 0 ? Math.round((g.available_qty / g.total_qty) * 100) : 0;
       const barCls = g.available_qty === 0 ? 'empty' : ratio <= 35 ? 'low' : '';
-      const disabledAttr = g.available_qty <= 0 || g.status === 'maintenance'
-        ? 'disabled style="opacity:0.45;cursor:not-allowed;"'
-        : '';
 
       return `
-      <tr>
+      <tr class="clickable-row" data-action="detail-game" data-id="${g.id}" tabindex="0" role="button" aria-label="Xem chi tiết ${escapeHtml(g.name)}">
         <td>
           <div class="game-cell">
             <span class="game-monogram" aria-hidden="true">${escapeHtml(getInitials(g.name))}</span>
             <div>
-              <button type="button" class="game-link-btn" data-action="detail-game" data-id="${g.id}">
-                ${escapeHtml(g.name)}
-              </button>
+              <span class="game-link-btn">${escapeHtml(g.name)}</span>
               <div class="game-sub-meta">${escapeHtml(g.category || 'Board Game')} · ${escapeHtml(g.players_range || '2-4 người')}</div>
             </div>
           </div>
@@ -268,18 +320,6 @@ function renderGamesList() {
           </div>
         </td>
         <td><span class="status-pill status-${escapeHtml(g.status)}">${statusText[g.status] || escapeHtml(g.status)}</span></td>
-        <td style="text-align:right; white-space:nowrap;">
-          <button class="btn btn-soft btn-sm" data-action="detail-game" data-id="${g.id}" title="Xem chi tiết">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-            Chi tiết
-          </button>
-          <button class="btn btn-royal btn-sm" data-action="rent-game" data-id="${g.id}" ${disabledAttr}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-            Thuê
-          </button>
-          <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}">Sửa</button>
-          <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}">Xóa</button>
-        </td>
       </tr>
     `;
     })
@@ -461,16 +501,33 @@ async function openGameDetailModal(game) {
     </div>
 
     <div class="detail-actions">
-      <button type="button" class="btn btn-soft btn-sm" id="detail-btn-edit">Chỉnh sửa</button>
-      <button type="button" class="btn btn-royal btn-sm" id="detail-btn-rent" ${game.available_qty <= 0 || game.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
-        Cho thuê ngay
+      <button type="button" class="btn btn-danger-soft btn-sm" id="detail-btn-delete">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        Xóa Board Game
       </button>
+      <div class="detail-actions-right">
+        <button type="button" class="btn btn-soft btn-sm" id="detail-btn-edit">Chỉnh sửa</button>
+        <button type="button" class="btn btn-royal btn-sm" id="detail-btn-rent" ${game.available_qty <= 0 || game.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
+          Cho thuê ngay
+        </button>
+      </div>
     </div>
     `
   );
 
   document.getElementById('detail-btn-edit')?.addEventListener('click', () => openGameFormModal(game));
   document.getElementById('detail-btn-rent')?.addEventListener('click', () => openRentalFormModal(game.id, null));
+  document.getElementById('detail-btn-delete')?.addEventListener('click', async () => {
+    if (!confirm(`Xác nhận xóa "${game.name}" khỏi kho?`)) return;
+    try {
+      await apiFetch(`/api/games/${game.id}`, { method: 'DELETE' });
+      showToast('Đã xóa Board Game khỏi kho', 'success');
+      closeModal();
+      loadDashboardData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
 }
 
 function openGameFormModal(existing = null) {
@@ -553,7 +610,8 @@ function openGameFormModal(existing = null) {
 
 function openRentalFormModal(preselectedGameId = null, existing = null) {
   const isEdit = Boolean(existing);
-  const defaultDue = new Date(Date.now() + 2 * 86400 * 1000).toISOString().slice(0, 10);
+  const tomorrowStr = getLocalDateOffset(1);
+  const defaultDue = getLocalDateOffset(2);
   const availGames = state.games.filter((g) => g.available_qty > 0 && g.status !== 'maintenance');
 
   if (!isEdit && availGames.length === 0) {
@@ -588,7 +646,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
         </div>
         <div class="field">
           <label>Số điện thoại *</label>
-          <input name="borrower_phone" type="tel" required pattern="[0-9 +().-]{8,15}" title="Nhập số điện thoại từ 8 đến 15 chữ số" value="${escapeHtml(existing?.borrower_phone || '')}" placeholder="0912345678" />
+          <input name="borrower_phone" type="tel" required minlength="8" maxlength="20" title="Nhập số điện thoại từ 8 đến 15 chữ số" value="${escapeHtml(existing?.borrower_phone || '')}" placeholder="0912345678" />
         </div>
       </div>
       <div class="form-row-2">
@@ -610,7 +668,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
         }
         <div class="field">
           <label>Hạn trả dự kiến *</label>
-          <input name="due_date" type="date" required value="${escapeHtml(existing?.due_date || defaultDue)}" />
+          <input name="due_date" type="date" required ${!isEdit || (existing?.due_date && existing.due_date >= tomorrowStr) ? `min="${tomorrowStr}"` : ''} value="${escapeHtml(existing?.due_date || defaultDue)}" />
         </div>
       </div>
       <div class="field">
@@ -639,6 +697,16 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
   document.getElementById('form-rental-crud').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const phoneDigits = String(fd.get('borrower_phone') || '').replace(/[\s\-().+]/g, '');
+    if (!/^\d{8,15}$/.test(phoneDigits)) {
+      showToast('Vui lòng nhập số điện thoại hợp lệ (8-15 chữ số)!', 'error');
+      return;
+    }
+    const chosenDue = String(fd.get('due_date') || '');
+    if ((!isEdit || chosenDue !== existing.due_date) && chosenDue < tomorrowStr) {
+      showToast('Hạn trả dự kiến phải lớn hơn ngày hiện tại ít nhất 1 ngày!', 'error');
+      return;
+    }
     try {
       if (isEdit) {
         await apiFetch(`/api/rentals/${existing.id}`, {
@@ -679,8 +747,38 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
 
 /* ---------------- Event Wiring ---------------- */
 function bindEvents() {
-  document.getElementById('btn-open-health')?.addEventListener('click', openHealthModal);
-  document.getElementById('btn-auth-health')?.addEventListener('click', openHealthModal);
+  document.getElementById('btn-open-health')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHealthDropdown('btn-open-health', 'health-dropdown', true);
+  });
+  document.getElementById('btn-auth-health')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHealthDropdown('btn-auth-health', 'auth-health-dropdown', false);
+  });
+  ['health-dropdown', 'auth-health-dropdown'].forEach((ddId) => {
+    document.getElementById(ddId)?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-dd-refresh]')) {
+        await refreshHealthPill();
+        await renderHealthDropdownContent(document.getElementById(ddId), ddId === 'health-dropdown');
+      } else if (e.target.closest('[data-dd-full]')) {
+        closeAllHealthDropdowns();
+        switchNav('monitoring');
+      }
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.health-dropdown-wrap')) closeAllHealthDropdowns();
+  });
+
+  document.getElementById('btn-toggle-cloud-menu')?.addEventListener('click', () => {
+    const btn = document.getElementById('btn-toggle-cloud-menu');
+    const sub = document.getElementById('cloud-submenu');
+    if (!btn || !sub) return;
+    const isHidden = sub.classList.toggle('hidden');
+    btn.setAttribute('aria-expanded', String(!isHidden));
+  });
+
   document.getElementById('btn-refresh-monitoring')?.addEventListener('click', () => {
     renderMonitoringStats(document.getElementById('monitoring-body'));
   });
@@ -826,28 +924,23 @@ function bindEvents() {
     loadDashboardData();
   });
 
-  // Games List Actions
-  document.getElementById('games-tbody')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('button[data-action]');
-    if (!btn) return;
-    const id = Number(btn.dataset.id);
+  // Games List Row Click -> Open Detail Popup (with Rent / Edit / Delete actions inside)
+  const gamesTbody = document.getElementById('games-tbody');
+  const openGameFromRow = (rowEl) => {
+    if (!rowEl) return;
+    const id = Number(rowEl.dataset.id);
     const game = state.games.find((g) => g.id === id);
-    if (!game) return;
-
-    if (btn.dataset.action === 'detail-game') {
-      openGameDetailModal(game);
-    } else if (btn.dataset.action === 'rent-game') {
-      openRentalFormModal(id, null);
-    } else if (btn.dataset.action === 'edit-game') {
-      openGameFormModal(game);
-    } else if (btn.dataset.action === 'delete-game') {
-      if (!confirm(`Xác nhận xóa "${game.name}" khỏi kho?`)) return;
-      try {
-        await apiFetch(`/api/games/${id}`, { method: 'DELETE' });
-        showToast('Đã xóa Board Game', 'success');
-        loadDashboardData();
-      } catch (err) {
-        showToast(err.message, 'error');
+    if (game) openGameDetailModal(game);
+  };
+  gamesTbody?.addEventListener('click', (e) => {
+    openGameFromRow(e.target.closest('tr[data-action="detail-game"]'));
+  });
+  gamesTbody?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const row = e.target.closest('tr[data-action="detail-game"]');
+      if (row) {
+        e.preventDefault();
+        openGameFromRow(row);
       }
     }
   });

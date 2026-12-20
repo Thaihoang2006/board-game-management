@@ -4,7 +4,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -49,12 +49,18 @@ def _derive_game_status(total_qty: int, available_qty: int, requested_status: Op
     return "available" if available_qty > 0 else "out_of_stock"
 
 
-def _validate_due_date(date_str: str) -> bool:
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def _vn_today():
+    return datetime.now(VN_TZ).date()
+
+
+def _parse_due_date(date_str: str):
     try:
-        datetime.strptime(date_str, "%Y-%m-%d")
-        return True
+        return datetime.strptime(date_str, "%Y-%m-%d").date()
     except (ValueError, TypeError):
-        return False
+        return None
 
 
 def _validate_phone(phone_str: str) -> bool:
@@ -62,14 +68,23 @@ def _validate_phone(phone_str: str) -> bool:
     return bool(re.fullmatch(r"\d{8,15}", digits))
 
 
-def _validate_rental_fields(borrower_name: str, borrower_phone: str, due_date: str, raw_deposit: Any):
-    """Validate required rental contact and deposit fields shared across create/update."""
+def _validate_rental_fields(
+    borrower_name: str,
+    borrower_phone: str,
+    due_date: str,
+    raw_deposit: Any,
+    require_future_due: bool = True,
+):
+    """Validate required rental contact, due date (>= tomorrow), and deposit fields."""
     if len(borrower_name) < 2:
         return None, "Tên người thuê phải có ít nhất 2 ký tự"
     if not _validate_phone(borrower_phone):
         return None, "Vui lòng nhập số điện thoại hợp lệ (8-15 chữ số)"
-    if not _validate_due_date(due_date):
+    parsed_due = _parse_due_date(due_date)
+    if not parsed_due:
         return None, "Hạn trả phải đúng định dạng YYYY-MM-DD"
+    if require_future_due and parsed_due <= _vn_today():
+        return None, "Hạn trả dự kiến phải lớn hơn ngày hiện tại ít nhất 1 ngày"
     try:
         deposit_amount = int(raw_deposit)
     except (ValueError, TypeError):
@@ -536,7 +551,13 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
         new_status = str(data.get("status", existing["status"])).strip()
         raw_deposit = data.get("deposit_amount", existing.get("deposit_amount"))
 
-        deposit_amount, err = _validate_rental_fields(borrower_name, borrower_phone, due_date, raw_deposit)
+        deposit_amount, err = _validate_rental_fields(
+            borrower_name,
+            borrower_phone,
+            due_date,
+            raw_deposit,
+            require_future_due=(due_date != existing["due_date"]),
+        )
         if err:
             return jsonify({"error": err}), 400
         if new_status not in ("pending", "completed"):
