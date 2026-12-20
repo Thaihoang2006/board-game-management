@@ -1,4 +1,4 @@
-/* BoardRent Cloud Frontend — Left Taskbar + List View */
+/* BoardRent Cloud Frontend — Clean Minimal List + Detail Popup + Left Taskbar */
 
 const state = {
   token: localStorage.getItem('boardrent_token') || null,
@@ -121,7 +121,7 @@ async function renderMonitoringStats(targetEl) {
 }
 
 async function openHealthModal() {
-  openModal('📊 Giám Sát Hệ Thống (/health & /metrics)', `<div id="modal-monitoring-box">Đang tải...</div>`);
+  openModal('Giám Sát Hệ Thống (/health & /metrics)', `<div id="modal-monitoring-box">Đang tải...</div>`);
   await renderMonitoringStats(document.getElementById('modal-monitoring-box'));
 }
 
@@ -158,7 +158,6 @@ function switchNav(navKey) {
     renderMonitoringStats(document.getElementById('monitoring-body'));
   }
 
-  // Close mobile sidebar after navigation
   document.getElementById('app-sidebar')?.classList.remove('mobile-open');
   document.getElementById('sidebar-backdrop')?.classList.remove('active');
 }
@@ -227,7 +226,7 @@ function renderGamesList() {
   if (!tbody) return;
 
   if (state.games.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Không tìm thấy Board Game nào phù hợp bộ lọc.</td></tr>`;
     return;
   }
 
@@ -242,22 +241,20 @@ function renderGamesList() {
       (g) => `
       <tr>
         <td>
-          <div class="game-list-title">${escapeHtml(g.name)}</div>
-          <div class="game-list-desc" title="${escapeHtml(g.description || '')}">${escapeHtml(g.description || 'Chưa có mô tả chi tiết.')}</div>
-        </td>
-        <td>
-          <span class="meta-pill">${escapeHtml(g.category)}</span>
-          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">👥 ${escapeHtml(g.players_range)}</div>
+          <button type="button" class="game-link-btn" data-action="detail-game" data-id="${g.id}">
+            ${escapeHtml(g.name)}
+          </button>
         </td>
         <td style="white-space:nowrap;"><strong>${formatMoney(g.daily_price)}</strong></td>
-        <td style="white-space:nowrap;"><strong>${g.available_qty}</strong> / ${g.total_qty}</td>
+        <td style="white-space:nowrap;"><strong>${g.available_qty}</strong> / ${g.total_qty} bộ</td>
         <td><span class="status-pill status-${escapeHtml(g.status)}">${statusText[g.status] || escapeHtml(g.status)}</span></td>
         <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-soft btn-sm" data-action="detail-game" data-id="${g.id}">Chi tiết</button>
           <button class="btn btn-royal btn-sm" data-action="rent-game" data-id="${g.id}" ${g.available_qty <= 0 || g.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
             Thuê
           </button>
-          <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}" title="Chỉnh sửa">✏️</button>
-          <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}" title="Xóa">🗑️</button>
+          <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}">Sửa</button>
+          <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}">Xóa</button>
         </td>
       </tr>
     `
@@ -295,11 +292,11 @@ function renderRentalsTable() {
           </td>
           <td style="white-space:nowrap;">${escapeHtml(r.due_date)}</td>
           <td>${statusBadge}</td>
-          <td class="game-list-desc" style="max-width:135px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
+          <td class="game-list-desc" style="max-width:140px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
           <td style="text-align:right; white-space:nowrap;">
-            ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">✅ Trả</button>` : ''}
-            <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}" title="Sửa">✏️</button>
-            <button class="btn btn-danger-soft btn-sm" data-action="delete-rental" data-id="${r.id}" title="Xóa">🗑️</button>
+            ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">Đã trả</button>` : ''}
+            <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}">Sửa</button>
+            <button class="btn btn-danger-soft btn-sm" data-action="delete-rental" data-id="${r.id}">Xóa</button>
           </td>
         </tr>
       `;
@@ -321,7 +318,7 @@ function renderOverview() {
             (r) => `
         <div class="overview-row">
           <div>
-            <strong>${escapeHtml(r.game_name)}</strong> · ${escapeHtml(r.borrower_name)}
+            <strong>${escapeHtml(r.game_name)}</strong> (${r.quantity} bộ) · ${escapeHtml(r.borrower_name)}
             <div style="font-size:0.76rem; color:var(--text-muted);">Hạn trả: ${escapeHtml(r.due_date)}</div>
           </div>
           <span class="status-pill ${r.is_overdue ? 'status-overdue' : 'status-pending'}">
@@ -353,11 +350,82 @@ function renderOverview() {
           .join('');
 }
 
-/* ---------------- CRUD Modals ---------------- */
+/* ---------------- Detail & CRUD Modals ---------------- */
+async function openGameDetailModal(game) {
+  const statusText = {
+    available: 'Còn sẵn',
+    out_of_stock: 'Hết hàng',
+    maintenance: 'Bảo trì',
+  };
+
+  let allRentals = state.rentals;
+  try {
+    const res = await apiFetch('/api/rentals?status=pending');
+    allRentals = res.rentals || [];
+  } catch {
+    // Fallback to cached list
+  }
+  const activeRentals = allRentals.filter((r) => r.game_id === game.id && r.status === 'pending');
+
+  openModal(
+    `Chi Tiết: ${game.name}`,
+    `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+      <strong style="font-size:1.1rem; color:var(--color-midnight);">${escapeHtml(game.name)}</strong>
+      <span class="status-pill status-${escapeHtml(game.status)}">${statusText[game.status] || escapeHtml(game.status)}</span>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-box"><small>Thể loại</small><strong>${escapeHtml(game.category)}</strong></div>
+      <div class="detail-box"><small>Số người chơi</small><strong>${escapeHtml(game.players_range)}</strong></div>
+      <div class="detail-box"><small>Giá thuê / ngày</small><strong>${formatMoney(game.daily_price)}</strong></div>
+      <div class="detail-box"><small>Tồn kho (Còn / Tổng)</small><strong>${game.available_qty} / ${game.total_qty} bộ</strong></div>
+    </div>
+
+    <div>
+      <div style="font-size:0.8rem; font-weight:700; color:var(--text-muted); margin-bottom:0.3rem;">Mô tả &amp; Tình trạng bộ game</div>
+      <div class="detail-desc-box">${escapeHtml(game.description || 'Chưa có mô tả chi tiết.')}</div>
+    </div>
+
+    <div>
+      <div style="font-size:0.8rem; font-weight:700; color:var(--text-muted); margin-bottom:0.35rem;">
+        Phiếu đang cho thuê (${activeRentals.length})
+      </div>
+      ${
+        activeRentals.length === 0
+          ? `<div style="font-size:0.82rem; color:var(--text-muted);">Hiện chưa có ai đang thuê bộ này.</div>`
+          : `<div class="detail-rentals-list">
+              ${activeRentals
+                .map(
+                  (r) => `
+                  <div class="detail-rental-item">
+                    <span><strong>${escapeHtml(r.borrower_name)}</strong> (${r.quantity} bộ)</span>
+                    <span>Hạn trả: ${escapeHtml(r.due_date)}</span>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>`
+      }
+    </div>
+
+    <div class="detail-actions">
+      <button type="button" class="btn btn-soft btn-sm" id="detail-btn-edit">Chỉnh sửa</button>
+      <button type="button" class="btn btn-royal btn-sm" id="detail-btn-rent" ${game.available_qty <= 0 || game.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
+        Cho thuê ngay
+      </button>
+    </div>
+    `
+  );
+
+  document.getElementById('detail-btn-edit')?.addEventListener('click', () => openGameFormModal(game));
+  document.getElementById('detail-btn-rent')?.addEventListener('click', () => openRentalFormModal(game.id, null));
+}
+
 function openGameFormModal(existing = null) {
   const isEdit = Boolean(existing);
   openModal(
-    isEdit ? `✏️ Cập Nhật: ${existing.name}` : '🎲 Thêm Board Game Mới',
+    isEdit ? `Cập Nhật: ${existing.name}` : 'Thêm Board Game Mới',
     `
     <form id="form-game-crud" class="auth-form">
       <div class="field">
@@ -443,7 +511,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
   }
 
   openModal(
-    isEdit ? `✏️ Sửa Phiếu Thuê #${existing.id}` : '📋 Tạo Phiếu Cho Thuê Mới',
+    isEdit ? `Sửa Phiếu Thuê #${existing.id}` : 'Tạo Phiếu Cho Thuê Mới',
     `
     <form id="form-rental-crud" class="auth-form">
       ${
@@ -452,11 +520,11 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
           : `
         <div class="field">
           <label>Chọn Board Game *</label>
-          <select name="game_id" required>
+          <select name="game_id" id="rental-game-select" required>
             ${availGames
               .map(
                 (g) =>
-                  `<option value="${g.id}" ${Number(preselectedGameId) === g.id ? 'selected' : ''}>${escapeHtml(g.name)} (Còn ${g.available_qty} · ${formatMoney(g.daily_price)}/ngày)</option>`
+                  `<option value="${g.id}" data-avail="${g.available_qty}" ${Number(preselectedGameId) === g.id ? 'selected' : ''}>${escapeHtml(g.name)} (Còn ${g.available_qty} · ${formatMoney(g.daily_price)}/ngày)</option>`
               )
               .join('')}
           </select>
@@ -486,7 +554,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
             : `
           <div class="field">
             <label>Số lượng thuê *</label>
-            <input name="quantity" type="number" min="1" value="1" required />
+            <input name="quantity" id="rental-qty-input" type="number" min="1" value="1" required />
           </div>`
         }
         <div class="field">
@@ -498,10 +566,20 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
         <label>Ghi chú / Tiền cọc</label>
         <textarea name="note" rows="2" placeholder="Ví dụ: Cọc 200.000đ, đủ quân bài...">${escapeHtml(existing?.note || '')}</textarea>
       </div>
-      <button type="submit" class="btn btn-royal btn-full">${isEdit ? 'Cập nhật phiếu' : 'Xác nhận cho thuê'}</button>
+      <button type="submit" class="btn btn-royal btn-full">${isEdit ? 'Cập nhật phiếu' : 'Xác nhận cho thuê (Trừ kho)'}</button>
     </form>
     `
   );
+
+  const gameSel = document.getElementById('rental-game-select');
+  const qtyInp = document.getElementById('rental-qty-input');
+  const syncMaxQty = () => {
+    if (!gameSel || !qtyInp) return;
+    const avail = Number(gameSel.selectedOptions[0]?.dataset.avail || 1);
+    qtyInp.max = String(avail);
+  };
+  syncMaxQty();
+  gameSel?.addEventListener('change', syncMaxQty);
 
   document.getElementById('form-rental-crud').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -518,20 +596,21 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
             note: fd.get('note'),
           }),
         });
-        showToast('Đã cập nhật phiếu thuê!', 'success');
+        showToast('Đã cập nhật phiếu thuê & tồn kho!', 'success');
       } else {
+        const qty = Number(fd.get('quantity'));
         await apiFetch('/api/rentals', {
           method: 'POST',
           body: JSON.stringify({
             game_id: Number(fd.get('game_id')),
             borrower_name: fd.get('borrower_name'),
             borrower_phone: fd.get('borrower_phone'),
-            quantity: Number(fd.get('quantity')),
+            quantity: qty,
             due_date: fd.get('due_date'),
             note: fd.get('note'),
           }),
         });
-        showToast('Đã tạo phiếu cho thuê thành công!', 'success');
+        showToast(`Đã cho thuê ${qty} bộ và tự động trừ kho!`, 'success');
       }
       closeModal();
       loadDashboardData();
@@ -555,7 +634,6 @@ function bindEvents() {
   });
   document.getElementById('btn-logout')?.addEventListener('click', () => logout(true));
 
-  // Sidebar collapse & mobile drawer
   document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
     state.sidebarCollapsed = !state.sidebarCollapsed;
     localStorage.setItem('boardrent_sidebar_collapsed', String(state.sidebarCollapsed));
@@ -570,12 +648,10 @@ function bindEvents() {
     document.getElementById('sidebar-backdrop')?.classList.remove('active');
   });
 
-  // Left Taskbar navigation
   document.querySelectorAll('.nav-item[data-nav]').forEach((btn) => {
     btn.addEventListener('click', () => switchNav(btn.dataset.nav));
   });
 
-  // Auth tabs
   document.querySelectorAll('.auth-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.auth-tab').forEach((b) => b.classList.remove('active'));
@@ -630,7 +706,6 @@ function bindEvents() {
     else openGameFormModal(null);
   });
 
-  // Filters & search
   document.getElementById('games-search')?.addEventListener('input', (e) => {
     state.gameSearch = e.target.value;
     loadDashboardData();
@@ -658,7 +733,7 @@ function bindEvents() {
     loadDashboardData();
   });
 
-  // Games List Table Actions
+  // Games List Actions
   document.getElementById('games-tbody')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -666,7 +741,9 @@ function bindEvents() {
     const game = state.games.find((g) => g.id === id);
     if (!game) return;
 
-    if (btn.dataset.action === 'rent-game') {
+    if (btn.dataset.action === 'detail-game') {
+      openGameDetailModal(game);
+    } else if (btn.dataset.action === 'rent-game') {
       openRentalFormModal(id, null);
     } else if (btn.dataset.action === 'edit-game') {
       openGameFormModal(game);
@@ -704,7 +781,7 @@ function bindEvents() {
       if (!confirm(`Xác nhận xóa phiếu thuê của "${rental.borrower_name}"?`)) return;
       try {
         await apiFetch(`/api/rentals/${id}`, { method: 'DELETE' });
-        showToast('Đã xóa phiếu thuê', 'success');
+        showToast('Đã xóa phiếu thuê & cập nhật lại kho', 'success');
         loadDashboardData();
       } catch (err) {
         showToast(err.message, 'error');

@@ -532,7 +532,7 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
                 "UPDATE board_games SET available_qty = %s, status = %s, updated_at = %s WHERE id = %s",
                 (restored, g_status, now_str, game["id"]),
             )
-            returned_at = datetime.utcnow().date().isoformat()
+            returned_at = datetime.now(timezone.utc).date().isoformat()
         elif existing["status"] == "completed" and new_status == "pending":
             if int(game["available_qty"]) < int(existing["quantity"]):
                 return jsonify({"error": "Kho không đủ số lượng để mở lại phiếu thuê này"}), 400

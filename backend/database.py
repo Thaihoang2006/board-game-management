@@ -197,7 +197,7 @@ class Database:
             ("Splendor", "Gia đình", "2-4 người", "Kèm đủ 40 chip đá quý nặng tay và 90 thẻ bài tinh luyện bọc sleeve.", 45000, 5, 4, "available"),
             ("Undercover", "Party", "4-12 người", "Bộ thẻ chủ đề 250 từ khóa, phù hợp chơi nhóm đông.", 30000, 6, 6, "available"),
             ("Ludo Classic", "Cổ điển", "2-4 người", "Bàn gỗ gập size lớn kèm 16 quân ngựa nam châm và 2 xúc xắc.", 25000, 4, 4, "available"),
-            ("Werewolf Ultimate", "Party", "5-20 người", "Bản Deluxe 75 lá nhân vật có sẵn hộp thiếc bảo quản.", 35000, 3, 2, "available"),
+            ("Werewolf Ultimate", "Party", "5-20 người", "Bản Deluxe 75 lá nhân vật có sẵn hộp thiếc bảo quản.", 35000, 3, 3, "available"),
             ("Exploding Kittens", "Giải trí", "2-5 người", "Bản gốc kèm mở rộng Imploding Kittens, bài đã bọc bảo vệ.", 30000, 5, 5, "available"),
             ("Ticket to Ride: Europe", "Chiến thuật", "2-5 người", "Bản đồ châu Âu kèm đủ 240 mô hình toa tàu và thẻ tuyến đường.", 60000, 2, 0, "out_of_stock"),
             ("7 Wonders", "Chiến thuật", "3-7 người", "Bản 2nd Edition đầy đủ đồng xu kim loại và bảng kỳ quan cứng.", 55000, 3, 3, "available"),
