@@ -2,9 +2,9 @@ name: CI/CD BoardRent Cloud
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, staging, frontend, backend, cloud-devops, docs-testing ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, staging ]
 
 jobs:
   test:
