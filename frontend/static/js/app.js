@@ -10,6 +10,9 @@ const state = {
   rentalSearch: '',
   games: [],
   rentals: [],
+  allGames: [],
+  allRentals: [],
+  cmdkIndex: 0,
   sidebarCollapsed: localStorage.getItem('boardrent_sidebar_collapsed') === 'true',
 };
 
@@ -217,6 +220,25 @@ function switchNav(navKey) {
 
   document.getElementById('app-sidebar')?.classList.remove('mobile-open');
   document.getElementById('sidebar-backdrop')?.classList.remove('active');
+  syncAllFilterThumbs();
+}
+
+function syncFilterThumb(groupId) {
+  const group = document.getElementById(groupId);
+  if (!group || group.offsetParent === null) return;
+  const thumb = group.querySelector('.filter-thumb');
+  const active = group.querySelector('.filter-chip.active');
+  if (!thumb || !active) return;
+  thumb.style.width = `${active.offsetWidth}px`;
+  thumb.style.height = `${active.offsetHeight}px`;
+  thumb.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+}
+
+function syncAllFilterThumbs() {
+  requestAnimationFrame(() => {
+    syncFilterThumb('games-status-filters');
+    syncFilterThumb('rentals-status-filters');
+  });
 }
 
 function renderAuthOrDashboard() {
@@ -251,16 +273,25 @@ async function loginWithCreds(email, password) {
 /* ---------------- Data Loading & List Rendering ---------------- */
 async function loadDashboardData() {
   try {
+    const gFiltered = state.gameFilterStatus !== 'all' || state.gameSearch.trim() !== '';
+    const rFiltered = state.rentalFilterStatus !== 'all' || state.rentalSearch.trim() !== '';
     const gParams = new URLSearchParams({ status: state.gameFilterStatus, q: state.gameSearch });
     const rParams = new URLSearchParams({ status: state.rentalFilterStatus, q: state.rentalSearch });
-    const [stats, gamesData, rentalsData] = await Promise.all([
+
+    const [stats, gamesData, rentalsData, allGamesData, allRentalsData] = await Promise.all([
       apiFetch('/api/stats'),
       apiFetch(`/api/games?${gParams}`),
       apiFetch(`/api/rentals?${rParams}`),
+      gFiltered ? apiFetch('/api/games') : Promise.resolve(null),
+      rFiltered ? apiFetch('/api/rentals') : Promise.resolve(null),
     ]);
 
     state.games = gamesData.games || [];
     state.rentals = rentalsData.rentals || [];
+    state.allGames = allGamesData ? allGamesData.games || [] : state.games;
+    state.allRentals = allRentalsData ? allRentalsData.rentals || [] : state.rentals;
+
+    updateFilterCounts();
 
     document.getElementById('stat-total-titles').textContent = stats.total_titles;
     document.getElementById('stat-available-copies').textContent = `${stats.available_copies}/${stats.total_copies}`;
@@ -276,9 +307,28 @@ async function loadDashboardData() {
     renderGamesList();
     renderRentalsTable();
     renderOverview(stats);
+    syncAllFilterThumbs();
   } catch (err) {
     showToast(err.message, 'error');
   }
+}
+
+function updateFilterCounts() {
+  const gAll = state.allGames;
+  const rAll = state.allRentals;
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
+  setTxt('count-games-all', gAll.length);
+  setTxt('count-games-available', gAll.filter((g) => g.status === 'available').length);
+  setTxt('count-games-out_of_stock', gAll.filter((g) => g.status === 'out_of_stock').length);
+  setTxt('count-games-maintenance', gAll.filter((g) => g.status === 'maintenance').length);
+
+  setTxt('count-rentals-all', rAll.length);
+  setTxt('count-rentals-pending', rAll.filter((r) => r.status === 'pending').length);
+  setTxt('count-rentals-completed', rAll.filter((r) => r.status === 'completed').length);
+  setTxt('count-rentals-overdue', rAll.filter((r) => r.status === 'pending' && r.is_overdue).length);
 }
 
 function renderGamesList() {
@@ -787,11 +837,155 @@ function bindEvents() {
   document.getElementById('modal-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-backdrop') closeModal();
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.getElementById('modal-backdrop')?.classList.contains('hidden')) {
-      closeModal();
+
+  // Command-K Spotlight Search
+  const openCmdk = () => {
+    if (!state.token) return;
+    const bd = document.getElementById('cmdk-backdrop');
+    const inp = document.getElementById('cmdk-input');
+    if (!bd || !inp) return;
+    bd.classList.remove('hidden');
+    inp.value = '';
+    state.cmdkIndex = 0;
+    renderCmdkResults('');
+    setTimeout(() => inp.focus(), 10);
+  };
+  const closeCmdk = () => {
+    document.getElementById('cmdk-backdrop')?.classList.add('hidden');
+  };
+  const activateCmdkItem = (itemBtn) => {
+    if (!itemBtn) return;
+    const type = itemBtn.dataset.type;
+    const id = Number(itemBtn.dataset.id);
+    closeCmdk();
+    if (type === 'game') {
+      const game = state.allGames.find((g) => g.id === id) || state.games.find((g) => g.id === id);
+      if (game) {
+        switchNav('games');
+        openGameDetailModal(game);
+      }
+    } else if (type === 'rental') {
+      const rental = state.allRentals.find((r) => r.id === id) || state.rentals.find((r) => r.id === id);
+      if (rental) {
+        switchNav('rentals');
+        openRentalFormModal(null, rental);
+      }
+    }
+  };
+  const renderCmdkResults = (rawQuery) => {
+    const box = document.getElementById('cmdk-results');
+    if (!box) return;
+    const q = String(rawQuery || '').trim().toLowerCase();
+    const games = state.allGames.filter(
+      (g) => !q || `${g.name} ${g.category} ${g.players_range}`.toLowerCase().includes(q)
+    ).slice(0, 5);
+    const rentals = state.allRentals.filter(
+      (r) => !q || `${r.borrower_name} ${r.borrower_phone} ${r.game_name}`.toLowerCase().includes(q)
+    ).slice(0, 5);
+
+    if (games.length === 0 && rentals.length === 0) {
+      box.innerHTML = `<div class="cmdk-empty">Không tìm thấy Board Game hoặc phiếu thuê phù hợp "${escapeHtml(rawQuery)}".</div>`;
+      return;
+    }
+
+    const gStatusLabel = { available: 'Còn sẵn', out_of_stock: 'Hết hàng', maintenance: 'Bảo trì' };
+    let html = '';
+    let idx = 0;
+    if (games.length > 0) {
+      html += `<div class="cmdk-group-label">Kho Board Game</div>`;
+      html += games
+        .map((g) => {
+          const activeCls = idx === state.cmdkIndex ? 'active' : '';
+          idx += 1;
+          return `
+            <button type="button" class="cmdk-item ${activeCls}" data-type="game" data-id="${g.id}">
+              <div class="cmdk-item-left">
+                <span class="game-monogram" style="width:30px;height:30px;font-size:0.72rem;">${escapeHtml(getInitials(g.name))}</span>
+                <div>
+                  <div class="cmdk-item-title">${escapeHtml(g.name)}</div>
+                  <div class="cmdk-item-sub">${escapeHtml(g.category)} · Còn ${g.available_qty}/${g.total_qty} bộ · ${formatMoney(g.daily_price)}/ngày</div>
+                </div>
+              </div>
+              <span class="status-pill status-${escapeHtml(g.status)}">${gStatusLabel[g.status] || escapeHtml(g.status)}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+    if (rentals.length > 0) {
+      html += `<div class="cmdk-group-label">Phiếu Cho Thuê</div>`;
+      html += rentals
+        .map((r) => {
+          const activeCls = idx === state.cmdkIndex ? 'active' : '';
+          idx += 1;
+          const stCls = r.status === 'completed' ? 'completed' : r.is_overdue ? 'overdue' : 'pending';
+          const stTxt = r.status === 'completed' ? 'Đã hoàn thành' : r.is_overdue ? 'Quá hạn' : 'Đang thuê';
+          return `
+            <button type="button" class="cmdk-item ${activeCls}" data-type="rental" data-id="${r.id}">
+              <div class="cmdk-item-left">
+                <span class="borrower-avatar">${escapeHtml(getInitials(r.borrower_name))}</span>
+                <div>
+                  <div class="cmdk-item-title">${escapeHtml(r.borrower_name)} · ${escapeHtml(r.game_name)}</div>
+                  <div class="cmdk-item-sub tabular">SĐT: ${escapeHtml(r.borrower_phone || '—')} · Hạn trả: ${escapeHtml(r.due_date)}</div>
+                </div>
+              </div>
+              <span class="status-pill status-${stCls}">${stTxt}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+    box.innerHTML = html;
+  };
+
+  document.getElementById('btn-cmdk-trigger')?.addEventListener('click', openCmdk);
+  document.getElementById('btn-cmdk-close')?.addEventListener('click', closeCmdk);
+  document.getElementById('cmdk-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'cmdk-backdrop') closeCmdk();
+  });
+  document.getElementById('cmdk-input')?.addEventListener('input', (e) => {
+    state.cmdkIndex = 0;
+    renderCmdkResults(e.target.value);
+  });
+  document.getElementById('cmdk-results')?.addEventListener('click', (e) => {
+    activateCmdkItem(e.target.closest('.cmdk-item'));
+  });
+  document.getElementById('cmdk-input')?.addEventListener('keydown', (e) => {
+    const items = Array.from(document.querySelectorAll('#cmdk-results .cmdk-item'));
+    if (items.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.cmdkIndex = (state.cmdkIndex + 1) % items.length;
+      items.forEach((el, i) => el.classList.toggle('active', i === state.cmdkIndex));
+      items[state.cmdkIndex]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.cmdkIndex = (state.cmdkIndex - 1 + items.length) % items.length;
+      items.forEach((el, i) => el.classList.toggle('active', i === state.cmdkIndex));
+      items[state.cmdkIndex]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      activateCmdkItem(items[state.cmdkIndex] || items[0]);
     }
   });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const bd = document.getElementById('cmdk-backdrop');
+      if (bd?.classList.contains('hidden')) openCmdk();
+      else closeCmdk();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (!document.getElementById('cmdk-backdrop')?.classList.contains('hidden')) {
+        closeCmdk();
+      } else if (!document.getElementById('modal-backdrop')?.classList.contains('hidden')) {
+        closeModal();
+      }
+    }
+  });
+  window.addEventListener('resize', syncAllFilterThumbs);
   document.getElementById('btn-logout')?.addEventListener('click', () => logout(true));
 
   document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
@@ -813,6 +1007,7 @@ function bindEvents() {
   });
 
   const switchAuthTab = (tab) => {
+    document.getElementById('auth-tabs')?.classList.toggle('is-register', tab === 'register');
     document.querySelectorAll('.auth-tab').forEach((b) => {
       const isActive = b.dataset.authTab === tab;
       b.classList.toggle('active', isActive);
@@ -912,6 +1107,7 @@ function bindEvents() {
     state.gameFilterStatus = chip.dataset.status;
     document.querySelectorAll('#games-status-filters .filter-chip').forEach((c) => c.classList.remove('active'));
     chip.classList.add('active');
+    syncFilterThumb('games-status-filters');
     loadDashboardData();
   });
 
@@ -921,6 +1117,7 @@ function bindEvents() {
     state.rentalFilterStatus = chip.dataset.status;
     document.querySelectorAll('#rentals-status-filters .filter-chip').forEach((c) => c.classList.remove('active'));
     chip.classList.add('active');
+    syncFilterThumb('rentals-status-filters');
     loadDashboardData();
   });
 

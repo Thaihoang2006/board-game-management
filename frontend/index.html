@@ -37,11 +37,31 @@
         </div>
 
         <div class="auth-hero-copy">
-          <span class="auth-eyebrow">Nền tảng quản trị tiệm Board Game</span>
+          <span class="auth-eyebrow-pill">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Live on AWS Kubernetes · MySQL 8
+          </span>
           <h1>Kiểm soát kho &amp; phiếu cho thuê theo thời gian thực</h1>
           <p>
             Theo dõi chính xác từng đầu game còn sẵn, tự động trừ và hoàn kho khi lập hoặc tất toán phiếu thuê, kèm cảnh báo quá hạn và tiền cọc rõ ràng.
           </p>
+        </div>
+
+        <div class="hero-marquee" aria-hidden="true">
+          <div class="hero-marquee-track">
+            <span>MySQL 8.0 Persistent</span><span>✦</span>
+            <span>AWS EC2 3-Node</span><span>✦</span>
+            <span>Auto-Inventory Sync</span><span>✦</span>
+            <span>Real-time Overdue</span><span>✦</span>
+            <span>Gunicorn 2×4</span><span>✦</span>
+            <span>Prometheus /metrics</span><span>✦</span>
+            <span>MySQL 8.0 Persistent</span><span>✦</span>
+            <span>AWS EC2 3-Node</span><span>✦</span>
+            <span>Auto-Inventory Sync</span><span>✦</span>
+            <span>Real-time Overdue</span><span>✦</span>
+            <span>Gunicorn 2×4</span><span>✦</span>
+            <span>Prometheus /metrics</span><span>✦</span>
+          </div>
         </div>
 
         <div class="auth-feature-grid">
@@ -96,7 +116,7 @@
     <div class="auth-form-stage">
       <div class="auth-stage-grid" aria-hidden="true"></div>
       <div class="auth-stage-topbar">
-        <span class="stage-meta-tag">Đồ án Điện toán Đám mây · v1.5</span>
+        <span class="stage-meta-tag">Đồ án Điện toán Đám mây · v1.6</span>
         <div class="health-dropdown-wrap">
           <button class="health-pill-light" id="btn-auth-health" type="button" aria-expanded="false" aria-controls="auth-health-dropdown" title="Nhấn để mở hoặc ẩn trạng thái hệ thống">
             <span class="health-dot" id="auth-health-dot"></span>
@@ -113,7 +133,8 @@
           <p id="auth-subheading">Đăng nhập vào không gian quản lý BoardRent Cloud</p>
         </div>
 
-        <div class="auth-tabs" role="tablist">
+        <div class="auth-tabs" id="auth-tabs" role="tablist">
+          <span class="auth-tab-thumb" aria-hidden="true"></span>
           <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">Đăng nhập</button>
           <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Đăng ký</button>
         </div>
@@ -317,6 +338,14 @@
           </div>
         </div>
 
+        <div class="topbar-center">
+          <button type="button" class="cmdk-trigger" id="btn-cmdk-trigger" title="Tìm kiếm nhanh mọi dữ liệu (Ctrl + K)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="cmdk-placeholder">Tìm nhanh game, khách thuê, SĐT...</span>
+            <kbd class="cmdk-kbd">Ctrl K</kbd>
+          </button>
+        </div>
+
         <div class="topbar-right">
           <div class="health-dropdown-wrap">
             <button class="health-pill-light" id="btn-open-health" type="button" aria-expanded="false" aria-controls="health-dropdown" title="Nhấn để mở xuống hoặc ẩn giám sát hệ thống">
@@ -395,11 +424,20 @@
               <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="search" id="games-search" class="search-input" placeholder="Tìm tên board game, thể loại..." />
             </div>
-            <div class="filter-group" id="games-status-filters">
-              <button class="filter-chip active" data-status="all">Tất cả</button>
-              <button class="filter-chip" data-status="available">Còn sẵn</button>
-              <button class="filter-chip" data-status="out_of_stock">Hết hàng</button>
-              <button class="filter-chip" data-status="maintenance">Bảo trì</button>
+            <div class="filter-group filter-group-animated" id="games-status-filters">
+              <span class="filter-thumb" aria-hidden="true"></span>
+              <button class="filter-chip active" data-status="all">
+                <span>Tất cả</span><span class="chip-count tabular" id="count-games-all">0</span>
+              </button>
+              <button class="filter-chip" data-status="available">
+                <span class="chip-dot dot-mint" aria-hidden="true"></span><span>Còn sẵn</span><span class="chip-count tabular" id="count-games-available">0</span>
+              </button>
+              <button class="filter-chip" data-status="out_of_stock">
+                <span class="chip-dot dot-red" aria-hidden="true"></span><span>Hết hàng</span><span class="chip-count tabular" id="count-games-out_of_stock">0</span>
+              </button>
+              <button class="filter-chip" data-status="maintenance">
+                <span class="chip-dot dot-slate" aria-hidden="true"></span><span>Bảo trì</span><span class="chip-count tabular" id="count-games-maintenance">0</span>
+              </button>
             </div>
           </div>
 
@@ -432,11 +470,20 @@
               <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="search" id="rentals-search" class="search-input" placeholder="Tìm người thuê, SĐT hoặc tên board game..." />
             </div>
-            <div class="filter-group" id="rentals-status-filters">
-              <button class="filter-chip active" data-status="all">Tất cả</button>
-              <button class="filter-chip" data-status="pending">Chưa hoàn thành</button>
-              <button class="filter-chip" data-status="completed">Đã hoàn thành</button>
-              <button class="filter-chip" data-status="overdue">Quá hạn</button>
+            <div class="filter-group filter-group-animated" id="rentals-status-filters">
+              <span class="filter-thumb" aria-hidden="true"></span>
+              <button class="filter-chip active" data-status="all">
+                <span>Tất cả</span><span class="chip-count tabular" id="count-rentals-all">0</span>
+              </button>
+              <button class="filter-chip" data-status="pending">
+                <span class="chip-dot dot-amber" aria-hidden="true"></span><span>Chưa hoàn thành</span><span class="chip-count tabular" id="count-rentals-pending">0</span>
+              </button>
+              <button class="filter-chip" data-status="completed">
+                <span class="chip-dot dot-mint" aria-hidden="true"></span><span>Đã hoàn thành</span><span class="chip-count tabular" id="count-rentals-completed">0</span>
+              </button>
+              <button class="filter-chip" data-status="overdue">
+                <span class="chip-dot dot-red" aria-hidden="true"></span><span>Quá hạn</span><span class="chip-count tabular" id="count-rentals-overdue">0</span>
+              </button>
             </div>
           </div>
 
@@ -493,6 +540,23 @@
           <div id="monitoring-body"></div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Command-K Spotlight Search Modal -->
+  <div id="cmdk-backdrop" class="cmdk-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tìm kiếm nhanh">
+    <div class="cmdk-panel">
+      <div class="cmdk-input-row">
+        <svg class="cmdk-search-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" id="cmdk-input" placeholder="Tìm tên Board Game, thể loại, khách thuê hoặc số điện thoại..." autocomplete="off" />
+        <button type="button" class="cmdk-esc-btn" id="btn-cmdk-close">ESC</button>
+      </div>
+      <div class="cmdk-results" id="cmdk-results"></div>
+      <div class="cmdk-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Di chuyển</span>
+        <span><kbd>↵</kbd> Mở chi tiết</span>
+        <span><kbd>Esc</kbd> Đóng</span>
+      </div>
     </div>
   </div>
 
