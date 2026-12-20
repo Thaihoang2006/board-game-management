@@ -17,7 +17,7 @@
 |---|---|---|---|---|
 | 1 | **Nguyễn Thái Hoàng** | `24110228` | **Nhóm trưởng** | Kiến trúc hệ thống, Kubernetes AWS, Docker & CI/CD |
 | 2 | **Nguyễn Đức Anh** | `24110202` | Thành viên | Giao diện Frontend UI/UX, Responsive & Tương tác |
-| 3 | **Nguyên Trường Giang** | `24110222` | Thành viên | Backend Flask API, Xác thực Token & MySQL Database |
+| 3 | **Nguyễn Trường Giang** | `24110222` | Thành viên | Backend Flask API, Xác thực Token & MySQL Database |
 | 4 | **Hà Văn Hiếu** | `24110395` | Thành viên | Hạ tầng Terraform IaC, Script Backup/Restore DB |
 | 5 | **Hoàng Viết Hiếu** | `24110225` | Thành viên | Kiểm thử tự động Pytest (T1–T7), Load Test & Tài liệu |
 
