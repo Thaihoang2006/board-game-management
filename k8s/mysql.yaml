@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: boardrent-mysql
+  namespace: boardrent
+  labels:
+    app: boardrent-mysql
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: boardrent-mysql
+  template:
+    metadata:
+      labels:
+        app: boardrent-mysql
+    spec:
+      containers:
+      - name: mysql
+        image: mysql:8.0
+        args: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+        envFrom:
+        - secretRef:
+            name: boardrent-secrets
+        ports:
+        - containerPort: 3306
+          name: mysql
+        resources:
+          requests:
+            memory: "384Mi"
+            cpu: "100m"
+          limits:
+            memory: "768Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+        readinessProbe:
+          exec:
+            command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+          initialDelaySeconds: 20
+          periodSeconds: 10
+      volumes:
+      - name: mysql-storage
+        hostPath:
+          path: /var/lib/boardrent-mysql
+          type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: boardrent-mysql
+  namespace: boardrent
+spec:
+  selector:
+    app: boardrent-mysql
+  ports:
+  - port: 3306
+    targetPort: 3306
+    name: mysql

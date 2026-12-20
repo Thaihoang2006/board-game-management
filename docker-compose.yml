@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: boardrent-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CHANGE_ME_ROOT_PASS}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-boardrent_db}
+      MYSQL_USER: ${MYSQL_USER:-boardrent_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  web:
+    build: .
+    container_name: boardrent-web
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-boardrent_user}:${MYSQL_PASSWORD:-CHANGE_ME_DB_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-boardrent_db}
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql_data:
