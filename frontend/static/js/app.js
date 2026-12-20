@@ -207,6 +207,9 @@ async function loadDashboardData() {
 
     document.getElementById('stat-total-titles').textContent = stats.total_titles;
     document.getElementById('stat-available-copies').textContent = `${stats.available_copies}/${stats.total_copies}`;
+    const availPct = stats.total_copies > 0 ? Math.round((stats.available_copies / stats.total_copies) * 100) : 0;
+    const availPctEl = document.getElementById('stat-available-pct');
+    if (availPctEl) availPctEl.textContent = `Sẵn sàng ${availPct}% tổng kho`;
     document.getElementById('stat-pending-rentals').textContent = stats.pending_rentals;
     document.getElementById('stat-overdue-rentals').textContent = stats.overdue_rentals;
 
@@ -215,7 +218,7 @@ async function loadDashboardData() {
 
     renderGamesList();
     renderRentalsTable();
-    renderOverview();
+    renderOverview(stats);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -237,28 +240,49 @@ function renderGamesList() {
   };
 
   tbody.innerHTML = state.games
-    .map(
-      (g) => `
+    .map((g) => {
+      const ratio = g.total_qty > 0 ? Math.round((g.available_qty / g.total_qty) * 100) : 0;
+      const barCls = g.available_qty === 0 ? 'empty' : ratio <= 35 ? 'low' : '';
+      const disabledAttr = g.available_qty <= 0 || g.status === 'maintenance'
+        ? 'disabled style="opacity:0.45;cursor:not-allowed;"'
+        : '';
+
+      return `
       <tr>
         <td>
-          <button type="button" class="game-link-btn" data-action="detail-game" data-id="${g.id}">
-            ${escapeHtml(g.name)}
-          </button>
+          <div class="game-cell">
+            <span class="game-monogram" aria-hidden="true">${escapeHtml(getInitials(g.name))}</span>
+            <div>
+              <button type="button" class="game-link-btn" data-action="detail-game" data-id="${g.id}">
+                ${escapeHtml(g.name)}
+              </button>
+              <div class="game-sub-meta">${escapeHtml(g.category || 'Board Game')} · ${escapeHtml(g.players_range || '2-4 người')}</div>
+            </div>
+          </div>
         </td>
-        <td style="white-space:nowrap;"><strong>${formatMoney(g.daily_price)}</strong></td>
-        <td style="white-space:nowrap;"><strong>${g.available_qty}</strong> / ${g.total_qty} bộ</td>
+        <td class="tabular" style="white-space:nowrap;"><strong>${formatMoney(g.daily_price)}</strong></td>
+        <td class="stock-cell">
+          <div class="stock-text tabular"><strong>${g.available_qty}</strong> / ${g.total_qty} bộ</div>
+          <div class="stock-bar-track" aria-hidden="true">
+            <div class="stock-bar-fill ${barCls}" style="width:${ratio}%"></div>
+          </div>
+        </td>
         <td><span class="status-pill status-${escapeHtml(g.status)}">${statusText[g.status] || escapeHtml(g.status)}</span></td>
         <td style="text-align:right; white-space:nowrap;">
-          <button class="btn btn-soft btn-sm" data-action="detail-game" data-id="${g.id}">Chi tiết</button>
-          <button class="btn btn-royal btn-sm" data-action="rent-game" data-id="${g.id}" ${g.available_qty <= 0 || g.status === 'maintenance' ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
+          <button class="btn btn-soft btn-sm" data-action="detail-game" data-id="${g.id}" title="Xem chi tiết">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Chi tiết
+          </button>
+          <button class="btn btn-royal btn-sm" data-action="rent-game" data-id="${g.id}" ${disabledAttr}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
             Thuê
           </button>
           <button class="btn btn-soft btn-sm" data-action="edit-game" data-id="${g.id}">Sửa</button>
           <button class="btn btn-danger-soft btn-sm" data-action="delete-game" data-id="${g.id}">Xóa</button>
         </td>
       </tr>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
@@ -284,18 +308,26 @@ function renderRentalsTable() {
         <tr>
           <td>
             <div class="game-list-title">${escapeHtml(r.game_name)}</div>
-            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:3px;">
-              <span class="meta-pill">SL: ${r.quantity}</span>
-              <span class="meta-pill">Cọc: ${formatMoney(r.deposit_amount)}</span>
+            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+              <span class="meta-pill tabular">SL: ${r.quantity}</span>
+              <span class="meta-pill meta-pill-deposit tabular">Cọc: ${formatMoney(r.deposit_amount)}</span>
             </div>
           </td>
           <td>
-            <div><strong>${escapeHtml(r.borrower_name)}</strong></div>
-            <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(r.borrower_phone || '')}</div>
+            <div class="borrower-cell">
+              <span class="borrower-avatar" aria-hidden="true">${escapeHtml(getInitials(r.borrower_name))}</span>
+              <div>
+                <div><strong>${escapeHtml(r.borrower_name)}</strong></div>
+                <a class="borrower-phone-link tabular" href="tel:${escapeHtml(r.borrower_phone || '')}">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                  ${escapeHtml(r.borrower_phone || '')}
+                </a>
+              </div>
+            </div>
           </td>
-          <td style="white-space:nowrap;">${escapeHtml(r.due_date)}</td>
+          <td class="tabular" style="white-space:nowrap; ${r.is_overdue && r.status === 'pending' ? 'color:var(--red-fg);font-weight:700;' : ''}">${escapeHtml(r.due_date)}</td>
           <td>${statusBadge}</td>
-          <td class="game-list-desc" style="max-width:115px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
+          <td class="game-list-desc" style="max-width:92px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
           <td style="text-align:right; white-space:nowrap;">
             ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">Đã trả</button>` : ''}
             <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}">Sửa</button>
@@ -307,10 +339,26 @@ function renderRentalsTable() {
     .join('');
 }
 
-function renderOverview() {
+function renderOverview(stats = null) {
   const pendEl = document.getElementById('overview-pending-list');
   const lowEl = document.getElementById('overview-lowstock-list');
+  const utilEl = document.getElementById('overview-utilization-banner');
   if (!pendEl || !lowEl) return;
+
+  if (utilEl && stats) {
+    const totalCopies = Number(stats.total_copies || 0);
+    const rentedCopies = Math.max(0, totalCopies - Number(stats.available_copies || 0));
+    const utilPct = totalCopies > 0 ? Math.round((rentedCopies / totalCopies) * 100) : 0;
+    utilEl.innerHTML = `
+      <div class="utilization-top">
+        <strong>Công suất cho thuê hiện tại</strong>
+        <span class="tabular"><strong>${rentedCopies}</strong> / ${totalCopies} bộ đang cho thuê (${utilPct}%)</span>
+      </div>
+      <div class="utilization-track" aria-hidden="true">
+        <div class="utilization-fill" style="width:${utilPct}%"></div>
+      </div>
+    `;
+  }
 
   const pendList = state.rentals.filter((r) => r.status === 'pending').slice(0, 6);
   pendEl.innerHTML =
@@ -321,8 +369,8 @@ function renderOverview() {
             (r) => `
         <div class="overview-row">
           <div>
-            <strong>${escapeHtml(r.game_name)}</strong> (${r.quantity} bộ) · ${escapeHtml(r.borrower_name)}
-            <div style="font-size:0.76rem; color:var(--text-muted);">Hạn trả: ${escapeHtml(r.due_date)}</div>
+            <strong>${escapeHtml(r.game_name)}</strong> (${r.quantity} bộ · Cọc ${formatMoney(r.deposit_amount)}) · ${escapeHtml(r.borrower_name)}
+            <div style="font-size:0.75rem; color:var(--text-muted);" class="tabular">Hạn trả: ${escapeHtml(r.due_date)} · SĐT: ${escapeHtml(r.borrower_phone || '')}</div>
           </div>
           <span class="status-pill ${r.is_overdue ? 'status-overdue' : 'status-pending'}">
             ${r.is_overdue ? 'Quá hạn' : 'Chưa trả'}
@@ -342,7 +390,7 @@ function renderOverview() {
         <div class="overview-row">
           <div>
             <strong>${escapeHtml(g.name)}</strong>
-            <div style="font-size:0.76rem; color:var(--text-muted);">${escapeHtml(g.category)} · ${formatMoney(g.daily_price)}/ngày</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(g.category)} · ${formatMoney(g.daily_price)}/ngày</div>
           </div>
           <span class="status-pill status-${g.available_qty === 0 ? 'out_of_stock' : 'pending'}">
             Còn ${g.available_qty}/${g.total_qty}
@@ -641,6 +689,11 @@ function bindEvents() {
   document.getElementById('modal-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-backdrop') closeModal();
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('modal-backdrop')?.classList.contains('hidden')) {
+      closeModal();
+    }
+  });
   document.getElementById('btn-logout')?.addEventListener('click', () => logout(true));
 
   document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
@@ -661,14 +714,45 @@ function bindEvents() {
     btn.addEventListener('click', () => switchNav(btn.dataset.nav));
   });
 
-  document.querySelectorAll('.auth-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.auth-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      const tab = btn.dataset.authTab;
-      document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
-      document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+  const switchAuthTab = (tab) => {
+    document.querySelectorAll('.auth-tab').forEach((b) => {
+      const isActive = b.dataset.authTab === tab;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', String(isActive));
     });
+    document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+    const heading = document.getElementById('auth-heading');
+    const subheading = document.getElementById('auth-subheading');
+    if (heading && subheading) {
+      heading.textContent = tab === 'register' ? 'Tạo tài khoản mới' : 'Chào mừng trở lại';
+      subheading.textContent =
+        tab === 'register'
+          ? 'Đăng ký tài khoản quản trị viên cho cửa hàng Board Game'
+          : 'Đăng nhập vào không gian quản lý BoardRent Cloud';
+    }
+  };
+
+  document.querySelectorAll('.auth-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
+  });
+
+  document.querySelectorAll('.password-toggle[data-toggle-pass]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePass);
+      if (!input) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+    });
+  });
+
+  document.getElementById('btn-fill-demo-creds')?.addEventListener('click', () => {
+    switchAuthTab('login');
+    const emailEl = document.getElementById('login-email');
+    const passEl = document.getElementById('login-password');
+    if (emailEl) emailEl.value = 'demo@boardrent.vn';
+    if (passEl) passEl.value = 'Demo@2026';
+    emailEl?.focus();
+    showToast('Đã điền tài khoản Demo vào biểu mẫu', 'info');
   });
 
   document.getElementById('btn-demo-login')?.addEventListener('click', async () => {
