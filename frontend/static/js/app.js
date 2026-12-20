@@ -284,7 +284,10 @@ function renderRentalsTable() {
         <tr>
           <td>
             <div class="game-list-title">${escapeHtml(r.game_name)}</div>
-            <span class="meta-pill" style="margin-top:2px;">SL: ${r.quantity} bộ</span>
+            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:3px;">
+              <span class="meta-pill">SL: ${r.quantity}</span>
+              <span class="meta-pill">Cọc: ${formatMoney(r.deposit_amount)}</span>
+            </div>
           </td>
           <td>
             <div><strong>${escapeHtml(r.borrower_name)}</strong></div>
@@ -292,7 +295,7 @@ function renderRentalsTable() {
           </td>
           <td style="white-space:nowrap;">${escapeHtml(r.due_date)}</td>
           <td>${statusBadge}</td>
-          <td class="game-list-desc" style="max-width:140px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
+          <td class="game-list-desc" style="max-width:115px; display:table-cell;" title="${escapeHtml(r.note || '')}">${escapeHtml(r.note || '—')}</td>
           <td style="text-align:right; white-space:nowrap;">
             ${r.status === 'pending' ? `<button class="btn btn-mint btn-sm" data-action="return-rental" data-id="${r.id}">Đã trả</button>` : ''}
             <button class="btn btn-soft btn-sm" data-action="edit-rental" data-id="${r.id}">Sửa</button>
@@ -399,7 +402,7 @@ async function openGameDetailModal(game) {
                 .map(
                   (r) => `
                   <div class="detail-rental-item">
-                    <span><strong>${escapeHtml(r.borrower_name)}</strong> (${r.quantity} bộ)</span>
+                    <span><strong>${escapeHtml(r.borrower_name)}</strong> (${r.quantity} bộ · Cọc ${formatMoney(r.deposit_amount)})</span>
                     <span>Hạn trả: ${escapeHtml(r.due_date)}</span>
                   </div>
                 `
@@ -536,8 +539,8 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
           <input name="borrower_name" required minlength="2" value="${escapeHtml(existing?.borrower_name || '')}" placeholder="Nguyễn Văn B" />
         </div>
         <div class="field">
-          <label>Số điện thoại</label>
-          <input name="borrower_phone" value="${escapeHtml(existing?.borrower_phone || '')}" placeholder="09xx..." />
+          <label>Số điện thoại *</label>
+          <input name="borrower_phone" type="tel" required pattern="[0-9 +().-]{8,15}" title="Nhập số điện thoại từ 8 đến 15 chữ số" value="${escapeHtml(existing?.borrower_phone || '')}" placeholder="0912345678" />
         </div>
       </div>
       <div class="form-row-2">
@@ -563,8 +566,12 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
         </div>
       </div>
       <div class="field">
-        <label>Ghi chú / Tiền cọc</label>
-        <textarea name="note" rows="2" placeholder="Ví dụ: Cọc 200.000đ, đủ quân bài...">${escapeHtml(existing?.note || '')}</textarea>
+        <label>Tiền cọc (VNĐ) *</label>
+        <input name="deposit_amount" type="number" min="1000" step="1000" required value="${existing ? (existing.deposit_amount || 200000) : 200000}" placeholder="Ví dụ: 200000" />
+      </div>
+      <div class="field">
+        <label>Ghi chú thêm</label>
+        <textarea name="note" rows="2" placeholder="Tình trạng bộ game khi giao hoặc ghi chú khác...">${escapeHtml(existing?.note || '')}</textarea>
       </div>
       <button type="submit" class="btn btn-royal btn-full">${isEdit ? 'Cập nhật phiếu' : 'Xác nhận cho thuê (Trừ kho)'}</button>
     </form>
@@ -591,6 +598,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
           body: JSON.stringify({
             borrower_name: fd.get('borrower_name'),
             borrower_phone: fd.get('borrower_phone'),
+            deposit_amount: Number(fd.get('deposit_amount')),
             due_date: fd.get('due_date'),
             status: fd.get('status'),
             note: fd.get('note'),
@@ -605,6 +613,7 @@ function openRentalFormModal(preselectedGameId = null, existing = null) {
             game_id: Number(fd.get('game_id')),
             borrower_name: fd.get('borrower_name'),
             borrower_phone: fd.get('borrower_phone'),
+            deposit_amount: Number(fd.get('deposit_amount')),
             quantity: qty,
             due_date: fd.get('due_date'),
             note: fd.get('note'),

@@ -164,8 +164,9 @@ class Database:
                 id {pk},
                 game_id INT NOT NULL,
                 borrower_name VARCHAR(140) NOT NULL,
-                borrower_phone VARCHAR(40) DEFAULT '',
+                borrower_phone VARCHAR(40) NOT NULL DEFAULT '',
                 quantity INT NOT NULL DEFAULT 1,
+                deposit_amount INT NOT NULL DEFAULT 0,
                 due_date VARCHAR(20) NOT NULL,
                 note TEXT,
                 status VARCHAR(32) NOT NULL DEFAULT 'pending',
@@ -179,6 +180,16 @@ class Database:
         ]
         for stmt in statements:
             self.execute(stmt)
+
+        # Idempotent schema upgrade for existing databases created before deposit_amount
+        if self.is_mysql:
+            has_col = self.fetch_one("SHOW COLUMNS FROM rentals LIKE 'deposit_amount'")
+            if not has_col:
+                self.execute("ALTER TABLE rentals ADD COLUMN deposit_amount INT NOT NULL DEFAULT 0")
+        else:
+            cols = [c["name"] for c in self.fetch_all("PRAGMA table_info(rentals)")]
+            if "deposit_amount" not in cols:
+                self.execute("ALTER TABLE rentals ADD COLUMN deposit_amount INT NOT NULL DEFAULT 0")
 
     def seed_demo_data(self) -> bool:
         """Seed sample accounts, 10 board games, and rental tickets only if DB is empty."""
@@ -219,17 +230,17 @@ class Database:
 
         today = datetime.now(timezone.utc).date()
         sample_rentals = [
-            (game_ids[0], "Nguyễn Minh Tuấn", "0912345678", 1, (today + timedelta(days=2)).isoformat(), "Thuê chơi cuối tuần nhóm K68", "pending", None),
-            (game_ids[1], "Trần Thu Hà", "0987654321", 1, (today + timedelta(days=1)).isoformat(), "Đặt cọc 200k tại quầy", "pending", None),
-            (game_ids[6], "CLB Kỹ Năng IT", "0905112233", 2, (today - timedelta(days=1)).isoformat(), "Thuê sự kiện giao lưu tân sinh viên (Quá hạn)", "pending", None),
-            (game_ids[4], "Lê Quốc Bảo", "0934998877", 1, (today - timedelta(days=2)).isoformat(), "Đã kiểm đủ 75 lá khi nhận lại", "completed", (today - timedelta(days=1)).isoformat()),
+            (game_ids[0], "Nguyễn Minh Tuấn", "0912345678", 1, 300000, (today + timedelta(days=2)).isoformat(), "Thuê chơi cuối tuần nhóm K68", "pending", None),
+            (game_ids[1], "Trần Thu Hà", "0987654321", 1, 200000, (today + timedelta(days=1)).isoformat(), "Đã nhận tiền mặt tại quầy", "pending", None),
+            (game_ids[6], "CLB Kỹ Năng IT", "0905112233", 2, 500000, (today - timedelta(days=1)).isoformat(), "Thuê sự kiện giao lưu tân sinh viên (Quá hạn)", "pending", None),
+            (game_ids[4], "Lê Quốc Bảo", "0934998877", 1, 150000, (today - timedelta(days=2)).isoformat(), "Đã kiểm đủ 75 lá khi nhận lại", "completed", (today - timedelta(days=1)).isoformat()),
         ]
         for r in sample_rentals:
             self.execute(
                 """
                 INSERT INTO rentals
-                    (game_id, borrower_name, borrower_phone, quantity, due_date, note, status, returned_at, created_by)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    (game_id, borrower_name, borrower_phone, quantity, deposit_amount, due_date, note, status, returned_at, created_by)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (*r, demo_uid),
             )

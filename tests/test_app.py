@@ -80,9 +80,10 @@ def test_t3_board_game_crud_and_rental_lifecycle(client):
         "game_id": game_id,
         "borrower_name": "Phạm Lan Anh",
         "borrower_phone": "0909111222",
+        "deposit_amount": 300000,
         "quantity": 2,
         "due_date": "2026-12-30",
-        "note": "Cọc 300k",
+        "note": "Cọc tiền mặt",
     })
     assert rental.status_code == 201
     rental_id = rental.get_json()["rental"]["id"]
@@ -144,7 +145,27 @@ def test_t6_invalid_inputs_handled_safely(client):
     bad_rental = c.post("/api/rentals", headers=headers, json={
         "game_id": 99999,
         "borrower_name": "A",
+        "borrower_phone": "0912345678",
+        "deposit_amount": 200000,
         "due_date": "not-a-date",
     })
     assert bad_rental.status_code == 400
     assert "error" in bad_rental.get_json()
+
+    missing_phone = c.post("/api/rentals", headers=headers, json={
+        "game_id": 1,
+        "borrower_name": "Nguyễn Văn B",
+        "borrower_phone": "",
+        "deposit_amount": 200000,
+        "due_date": "2026-12-30",
+    })
+    assert missing_phone.status_code == 400
+
+    missing_deposit = c.post("/api/rentals", headers=headers, json={
+        "game_id": 1,
+        "borrower_name": "Nguyễn Văn B",
+        "borrower_phone": "0912345678",
+        "deposit_amount": 0,
+        "due_date": "2026-12-30",
+    })
+    assert missing_deposit.status_code == 400

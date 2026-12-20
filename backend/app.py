@@ -1,6 +1,7 @@
 """Flask application factory, REST APIs, health check, metrics, and structured logging."""
 import logging
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -54,6 +55,28 @@ def _validate_due_date(date_str: str) -> bool:
         return True
     except (ValueError, TypeError):
         return False
+
+
+def _validate_phone(phone_str: str) -> bool:
+    digits = re.sub(r"[\s\-\.\+()]", "", phone_str or "")
+    return bool(re.fullmatch(r"\d{8,15}", digits))
+
+
+def _validate_rental_fields(borrower_name: str, borrower_phone: str, due_date: str, raw_deposit: Any):
+    """Validate required rental contact and deposit fields shared across create/update."""
+    if len(borrower_name) < 2:
+        return None, "Tên người thuê phải có ít nhất 2 ký tự"
+    if not _validate_phone(borrower_phone):
+        return None, "Vui lòng nhập số điện thoại hợp lệ (8-15 chữ số)"
+    if not _validate_due_date(due_date):
+        return None, "Hạn trả phải đúng định dạng YYYY-MM-DD"
+    try:
+        deposit_amount = int(raw_deposit)
+    except (ValueError, TypeError):
+        return None, "Tiền cọc phải là số nguyên hợp lệ (VNĐ)"
+    if deposit_amount <= 0:
+        return None, "Vui lòng nhập tiền cọc lớn hơn 0 VNĐ"
+    return deposit_amount, None
 
 
 def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -> Flask:
@@ -451,10 +474,9 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
         due_date = str(data.get("due_date", "")).strip()
         note = str(data.get("note", "")).strip()
 
-        if len(borrower_name) < 2:
-            return jsonify({"error": "Tên người thuê phải có ít nhất 2 ký tự"}), 400
-        if not _validate_due_date(due_date):
-            return jsonify({"error": "Hạn trả phải đúng định dạng YYYY-MM-DD"}), 400
+        deposit_amount, err = _validate_rental_fields(borrower_name, borrower_phone, due_date, data.get("deposit_amount"))
+        if err:
+            return jsonify({"error": err}), 400
         try:
             game_id = int(data.get("game_id"))
             qty = int(data.get("quantity", 1))
@@ -483,10 +505,10 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
         rid = db.execute(
             """
             INSERT INTO rentals
-                (game_id, borrower_name, borrower_phone, quantity, due_date, note, status, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s, 'pending', %s)
+                (game_id, borrower_name, borrower_phone, quantity, deposit_amount, due_date, note, status, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', %s)
             """,
-            (game_id, borrower_name, borrower_phone, qty, due_date, note, g.current_user["user_id"]),
+            (game_id, borrower_name, borrower_phone, qty, deposit_amount, due_date, note, g.current_user["user_id"]),
         )
         created = db.fetch_one(
             """
@@ -512,11 +534,11 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
         due_date = str(data.get("due_date", existing["due_date"])).strip()
         note = str(data.get("note", existing.get("note") or "")).strip()
         new_status = str(data.get("status", existing["status"])).strip()
+        raw_deposit = data.get("deposit_amount", existing.get("deposit_amount"))
 
-        if len(borrower_name) < 2:
-            return jsonify({"error": "Tên người thuê phải có ít nhất 2 ký tự"}), 400
-        if not _validate_due_date(due_date):
-            return jsonify({"error": "Hạn trả phải đúng định dạng YYYY-MM-DD"}), 400
+        deposit_amount, err = _validate_rental_fields(borrower_name, borrower_phone, due_date, raw_deposit)
+        if err:
+            return jsonify({"error": err}), 400
         if new_status not in ("pending", "completed"):
             return jsonify({"error": "Trạng thái phiếu thuê chỉ nhận 'pending' hoặc 'completed'"}), 400
 
@@ -547,11 +569,11 @@ def create_app(db_url: Optional[str] = None, auto_seed: Optional[bool] = None) -
         db.execute(
             """
             UPDATE rentals
-               SET borrower_name = %s, borrower_phone = %s, due_date = %s,
+               SET borrower_name = %s, borrower_phone = %s, deposit_amount = %s, due_date = %s,
                    note = %s, status = %s, returned_at = %s, updated_at = %s
              WHERE id = %s
             """,
-            (borrower_name, borrower_phone, due_date, note, new_status, returned_at, now_str, rental_id),
+            (borrower_name, borrower_phone, deposit_amount, due_date, note, new_status, returned_at, now_str, rental_id),
         )
         updated = db.fetch_one(
             """
