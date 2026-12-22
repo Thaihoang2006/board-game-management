@@ -50,13 +50,17 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/boardrent:${{ github.sha }}
 
       - name: Rollout to AWS Kubernetes (if SSH secrets configured)
-        if: secrets.AWS_SSH_HOST != '' && secrets.AWS_SSH_KEY != ''
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.AWS_SSH_HOST }}
-          username: ubuntu
-          key: ${{ secrets.AWS_SSH_KEY }}
-          script: |
-            kubectl set image deployment/boardrent-app boardrent=${{ secrets.DOCKERHUB_USERNAME }}/boardrent:${{ github.sha }} -n boardrent
-            kubectl rollout status deployment/boardrent-app -n boardrent --timeout=120s
-            kubectl get pods -n boardrent -o wide
+        env:
+          AWS_SSH_HOST: ${{ secrets.AWS_SSH_HOST }}
+          AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          if [ -z "$AWS_SSH_HOST" ] || [ -z "$AWS_SSH_KEY" ]; then
+            echo "AWS_SSH_HOST or AWS_SSH_KEY secret not set; skipping remote K8s rollout."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AWS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "ubuntu@${AWS_SSH_HOST}" \
+            "kubectl set image deployment/boardrent-app boardrent=${DOCKERHUB_USERNAME}/boardrent:${GITHUB_SHA} -n boardrent && kubectl rollout status deployment/boardrent-app -n boardrent --timeout=120s && kubectl get pods -n boardrent -o wide"

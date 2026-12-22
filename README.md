@@ -6,20 +6,20 @@
 
 ## 1. Mô tả Project & Thành viên nhóm
 - **Tên dự án:** BoardRent Cloud (`board-game-management`)
-- **URL triển khai trực tiếp (AWS EC2):** `http://13.236.36.107:30091`
-- **Mục tiêu nghiệp vụ:** Quản lý tài khoản nhân viên, danh mục sản phẩm Board Game (tồn kho, giá thuê/ngày, tình trạng bảo quản) và phiếu cho thuê (bắt buộc SĐT, tiền cọc, hạn trả, cảnh báo quá hạn, lọc trạng thái `Chưa hoàn thành` / `Đã hoàn thành`).
+- **URL triển khai trực tiếp (HTTPS + Tên miền):** `https://boardrent.13.236.36.107.sslip.io` *(NodePort gốc: `http://13.236.36.107:30091`)*
+- **Mục tiêu nghiệp vụ:** Quản lý tài khoản nhân viên, danh mục sản phẩm Board Game (tồn kho, giá thuê/ngày, tình trạng bảo quản) và phiếu cho thuê (bắt buộc SĐT, tiền cọc, hạn trả $\ge$ ngày mai, cảnh báo quá hạn, lọc trạng thái `Chưa hoàn thành` / `Đã hoàn thành`).
 - **Tài khoản Demo kiểm thử (pre-seeded):**
   - Email: `demo@boardrent.vn`
   - Mật khẩu: `Demo@2026` *(có nút Đăng nhập nhanh & Điền nhanh Demo trên màn hình chính)*
 - **Danh sách thành viên nhóm (5 thành viên):**
 
-| STT | Họ và Tên | MSSV | Vai trò | Phân công chính |
-|---|---|---|---|---|
-| 1 | **Nguyễn Thái Hoàng** | `24110228` | **Nhóm trưởng** | Kiến trúc hệ thống, Kubernetes AWS, Docker & CI/CD |
-| 2 | **Nguyễn Đức Anh** | `24110202` | Thành viên | Giao diện Frontend UI/UX, Responsive & Tương tác |
-| 3 | **Nguyễn Trường Giang** | `24110222` | Thành viên | Backend Flask API, Xác thực Token & MySQL Database |
-| 4 | **Hà Văn Hiếu** | `24110395` | Thành viên | Hạ tầng Terraform IaC, Script Backup/Restore DB |
-| 5 | **Hoàng Viết Hiếu** | `24110225` | Thành viên | Kiểm thử tự động Pytest (T1–T7), Load Test & Tài liệu |
+| STT | Họ và Tên | MSSV | Vai trò | Phân công chính | Tỷ lệ đóng góp |
+|---|---|---|---|---|---|
+| 1 | **Nguyễn Thái Hoàng** | `24110228` | **Nhóm trưởng** | Kiến trúc hệ thống, Kubernetes AWS, Docker, HTTPS & CI/CD | 20% |
+| 2 | **Nguyễn Đức Anh** | `24110202` | Thành viên | Giao diện Frontend UI/UX, Responsive & Command-K Search | 20% |
+| 3 | **Nguyễn Trường Giang** | `24110222` | Thành viên | Backend Flask API, Xác thực Token HMAC & MySQL Database | 20% |
+| 4 | **Hà Văn Hiếu** | `24110395` | Thành viên | Hạ tầng Terraform IaC, Security Group & Backup/Restore DB | 20% |
+| 5 | **Hoàng Viết Hiếu** | `24110225` | Thành viên | Kiểm thử tự động Pytest (T1–T7), Load Test & Tài liệu/Chi phí | 20% |
 
 ---
 
@@ -74,9 +74,9 @@ docker compose up -d --build
 
 ## 5. Cách build Docker Image
 ```bash
-docker build -t nthoang06/boardrent:v1.3 .
-docker run --env-file .env -p 8080:8080 nthoang06/boardrent:v1.3
-docker push nthoang06/boardrent:v1.3
+docker build -t nthoang06/boardrent:v1.6 .
+docker run --env-file .env -p 8080:8080 nthoang06/boardrent:v1.6
+docker push nthoang06/boardrent:v1.6
 ```
 
 ---
